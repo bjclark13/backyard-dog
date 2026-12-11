@@ -282,7 +282,7 @@ All the values are in `POINTS` at the top of `game.js`:
 | Stay quiet, every 10s without a bark | +10, +20, ... up to +50 |
 | Tidy yard: a whole day with no trampling or digging | +500 at midnight |
 | Squirrel eats a plant | −5 |
-| Trample plants / tomatoes | −10 / −20 |
+| Trample plants / tomatoes | −30 / −50 |
 | Wear grass down to mud (6 passes) | −5 |
 | Pee on the same spot twice (kills the grass) | −20 |
 | Pee or poop on plants, or pee on the deck | −25 |
