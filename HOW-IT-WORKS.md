@@ -92,7 +92,7 @@ The map is a 21×12 grid of 16-pixel tiles. Each letter has a drawing function i
 - **Solid tiles.** `SOLID = 'FGHDTNOqV'` lists the tiles the dog can't enter. The neighbor's yard (`q`) is solid, which keeps the dog on our side of the fence.
 - **The map can change.** Trampling or a hungry squirrel turns `M` into `x` (torn-up dirt), and digging turns `.` into `h` (a hole).
 - **Grass wears down.** Every grass tile has one damage count in `state.wear`, and `wear(x, y, amount, cause)` is the only thing that adds to it. Walking into a tile adds 1, running adds 2, and a pee adds 3. At 3 the tile thins, and at 6 it dies. The *cause* only picks the look: walking makes `l` then `w` (mud), and pee makes `y` then `z` (dead straw). So pee and paws stack: pee on a path you've worn thin and it dies, or run across a pee spot and it turns to mud. The dog only counts as entering when its feet move to a *new* tile (`lastTile`), so standing still or wiggling inside a tile doesn't wear anything.
-- **The map heals.** `damage()` changes a tile and also adds a timer to `state.regrow`. Halfway through, `x` becomes `s` (sprouts). When the timer ends, the tile goes back to whatever the original `MAP` had there. The original map never changes, so it doubles as the "how it should look" copy.
+- **The map heals.** `damage()` changes a tile and also adds a timer to `state.regrow`. Halfway through, `x` becomes `s` (sprouts). When the timer ends, the tile goes back to whatever the original `MAP` had there. The original map never changes, so it doubles as the "how it should look" copy. Digging up a plant is the exception: `damage(x, y, 'u', false)` skips the timer, so the bed stays an empty pit (`u`) until you restart. Trampled, peed-on, or nibbled plants still grow back.
 
 ## 5. All the game's data lives in `state`
 
@@ -326,7 +326,7 @@ All the values are in `POINTS` at the top of `game.js`:
 | Pee kills worn grass (a pee spot or a worn path) | −20 |
 | Pee or poop on plants, or pee on the deck | −25 |
 | A friend steps in poop / trips in a hole (2 trips: they go home) | −100 / −50 |
-| Dig a hole / dig the garden | −15 / −25 |
+| Dig a hole / dig up a plant (gone for good) | −15 / −25 |
 | Bark at nothing 4+ times in 5s | −10 |
 | Bark at a friend | −50 each |
 | Burglar gets inside | −1000 |

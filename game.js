@@ -501,12 +501,12 @@ function setTile(px, py, ch) {
   state.mapVersion++;
 }
 
-function damage(px, py, ch) {
+function damage(px, py, ch, regrows = true) {
   const c = Math.floor(px / TILE);
   const r = Math.floor(py / TILE);
   setTile(px, py, ch);
   state.regrow = state.regrow.filter(g => g.c !== c || g.r !== r);
-  state.regrow.push({ c, r, t: ch === 'h' ? HOLE_TICKS : REGROW_TICKS });
+  if (regrows) state.regrow.push({ c, r, t: ch === 'h' ? HOLE_TICKS : REGROW_TICKS });
 }
 
 const HALFWAY_BACK = { x: 's', w: 'l', z: 'y' };
@@ -1053,7 +1053,7 @@ function finishAction() {
       damage(fx, fy, 'h');
       award(POINTS.digGrass, 'HOLE', fx, d.y - 10);
     } else if (isGarden(t) || t === 's') {
-      damage(fx, fy, 'x');
+      damage(fx, fy, 'u', false);
       award(POINTS.digGarden, 'GARDEN', fx, d.y - 10);
     } else {
       award(POINTS.digAgain, t === 'K' ? 'SCRATCHED DECK' : 'DIRT', fx, d.y - 10);
@@ -1793,6 +1793,11 @@ const TILE_ART = {
       px(g, x + sx - 1, y + sy, 1, 1, '#7cc850');
       px(g, x + sx + 1, y + sy, 1, 1, '#7cc850');
     }
+  },
+  u(g, x, y, c, r) {
+    soil(g, x, y, c, r, '#5e3a1e');
+    blob(g, x + 8, y + 9, 4, '#3d2410');
+    blob(g, x + 8, y + 9, 3, '#2a180a');
   },
   h(g, x, y, c, r) {
     grass(g, x, y, c, r);
