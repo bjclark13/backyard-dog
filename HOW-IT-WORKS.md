@@ -244,7 +244,7 @@ Holes cost −15 each and grow back in 30 seconds, so a wall is expensive and te
 
 **Two ways in.** Each burglar picks the back door or the window (`W`, left of the door) when they spawn, and you can't tell which until they move. Sitting in front of the door only covers half of them. That's a classic tower-defense move: more than one lane, so a single choke point isn't enough.
 
-**Poop is a mine.** You can only go when the vertical poop meter (next to `PEE`) is at least 40. It fills over 4 minutes on its own, and each meal adds 25, so you get about one mine per meal. At 100 the dog goes wherever it's standing (`UH OH`). The bar is vertical so it reads as a different kind of meter from the two horizontal ones, and it fits in the HUD's 26 pixels of height. `poop()` drops `{x, y, t}` into `state.poops`. People don't steer around poop, so it works best on their route between the gate and the door. `steppedInPoop(p)` checks the person's feet against each poop every tick: a burglar runs off (+150), and a friend goes home to clean their shoe (−100). The same mine works on both, so where you put it is a gamble, like barking at the gate. Each poop dries up after 2 minutes (`POOP.lastsTicks`).
+**Poop is a mine.** You can only go when the poop meter (the vertical bar with the poop icon) is at least 40. It fills over 4 minutes on its own, and each meal adds 25, so you get about one mine per meal. At 100 the dog goes wherever it's standing (`UH OH`). `poop()` drops `{x, y, t}` into `state.poops`. People don't steer around poop, so it works best on their route between the gate and the door. `steppedInPoop(p)` checks the person's feet against each poop every tick: a burglar runs off (+150), and a friend goes home to clean their shoe (−100). The same mine works on both, so where you put it is a gamble, like barking at the gate. Each poop dries up after 2 minutes (`POOP.lastsTicks`).
 
 ## 11. Collision: boxes and tile corners
 
@@ -297,7 +297,7 @@ All the values are in `POINTS` at the top of `game.js`:
 
 **The fast-scare bonus** slides down over time. The burglar records `shownAt` when they step in, and the bonus is `300 × (1 − elapsed / 600 ticks)`. Scaring them off instantly gets the full +300, and after 10 seconds the bonus is 0. This is a **linear falloff**, a common way to reward speed without a hard cutoff.
 
-**The bladder meter** (`PEE`, top bar) is a second resource meter, one that fills instead of draining. It fills on its own over about 2 minutes, and each drink from the bowl adds 40. That makes the bowl a trade-off: +15 now, but you'll need to go sooner. Peeing (`pee()`) looks at the tile under the dog's feet:
+**The bladder meter** (the vertical bar with the yellow drop) is a second resource meter, one that fills instead of draining. It fills on its own over about 2 minutes, and each drink from the bowl adds 40. That makes the bowl a trade-off: +15 now, but you'll need to go sooner. Peeing (`pee()`) looks at the tile under the dog's feet:
 
 ```
   grass or thin grass  →  y (yellowed spot)    +20 if the meter was half full or more
@@ -309,7 +309,9 @@ The game remembers where you've peed by changing the tile itself, not with a sep
 
 **Meals and cookouts** are scheduled events. `updateMealsAndCookouts(before)` compares the clock before and after each tick and asks "did we just cross 7:00?" That's an **edge trigger**: it fires once at the moment the time passes the mark, not on every tick while it's 7-something. The food bowl and the burger sit two tiles apart on purpose, so dinner and temptation are side by side. The grill tile `R` is solid, so the dog can't stand on it, but its mouth reaches over the edge. Get within 48px and you'll hear `sniff sniff`, and at 14px the burger is gone.
 
-**The bark meter** (top bar) shows how annoyed the household is getting. Each bark adds 12. A bark at nothing adds 6 more and a bark at a friend adds 12 more. The meter drains slowly (`BARK_METER.drain`), and above 70 it flashes red. It's a **resource meter**: the drain rate is the real rule, and it limits barking to about one every 2 seconds.
+The body meters (pee and poop) fill *upward* and sit side by side as short vertical bars. That's `drawUpMeter()`: the bar fills from the bottom, turns its bright color once you're ready to go, and flashes red near full. Keeping them vertical frees the row for a long `BARK` bar, the one meter that can end your game.
+
+**The bark meter** (the long `BARK` bar) shows how annoyed the household is getting. Each bark adds 12. A bark at nothing adds 6 more and a bark at a friend adds 12 more. The meter drains slowly (`BARK_METER.drain`), and above 70 it flashes red. It's a **resource meter**: the drain rate is the real rule, and it limits barking to about one every 2 seconds.
 
 **The quiet bonus** is the other side of the bark meter. The meter punishes barking too much, and this rewards not barking at all. `rewardQuiet()` checks how long it's been since `lastBark`. Every 10 seconds (`QUIET.ticks`), it pays `10 × streak`, and the streak grows to 5. Any bark sets the streak back to 0. This is a **streak multiplier**: a mistake costs more than the next payout, because you also lose the climb back up. A minute of silence pays 200. Barking once at the 50-second mark costs you the +50 payouts you were about to get, plus the climb back up.
 

@@ -251,6 +251,7 @@ const ART = {
     '............',
   ],
   halo: ['.hhhhhh.', 'h......h', '.hhhhhh.'],
+  drop: ['..h..', '.hhh.', '.hhh.', 'hhhhh', 'hhhhh', '.hhh.'],
   poop: ['..u...', '.uuu..', '.uddu.', 'uuuuuu', 'dddddd'],
   burger: ['.cccc.', 'cccccc', 'llllll', 'dddddd', '.cccc.'],
   heart: ['.ff.ff.', 'fffffff', 'fffffff', '.fffff.', '..fff..', '...f...'],
@@ -1759,13 +1760,13 @@ function drawFloat(f) {
   ctx.globalAlpha = 1;
 }
 
-function drawMeter(label, x, value, color, warnAt) {
+function drawMeter(label, x, width, value, color, warnAt) {
   const danger = value >= warnAt;
   const flash = danger && (state.tick >> 3) % 2;
   const labelWidth = label.length * 8 + 6;
   text(label, x, 15, danger ? '#ff5a5a' : '#ffffff');
-  px(ctx, x + labelWidth, 16, 56, 6, '#2a2a2a');
-  px(ctx, x + labelWidth, 16, Math.round((56 * value) / 100), 6, danger ? (flash ? '#ffffff' : '#ff5a5a') : color);
+  px(ctx, x + labelWidth, 16, width, 6, '#2a2a2a');
+  px(ctx, x + labelWidth, 16, Math.round((width * value) / 100), 6, danger ? (flash ? '#ffffff' : '#ff5a5a') : color);
 }
 
 function drawHud() {
@@ -1775,18 +1776,19 @@ function drawHud() {
   if (state.score >= HALO_SCORE) ctx.drawImage(SPR.halo.R, 8 + ctx.measureText(scoreText).width, 5);
   text(`DAY ${state.day} ${clockText()}`, W - 4, 3, '#ffe14d', 'right');
 
-  drawMeter('BARK', 4, state.dog.barkMeter, '#8fd14f', BARK_METER.warn);
-  drawMeter('PEE', 112, state.dog.bladder, '#ffe14d', BLADDER.warnAt);
-  drawPoopMeter(204, state.dog.bowels);
+  const d = state.dog;
+  drawMeter('BARK', 4, 100, d.barkMeter, '#8fd14f', BARK_METER.warn);
+  drawUpMeter(160, d.bladder, BLADDER.reliefAt, BLADDER.warnAt, ['#8a7a2a', '#ffe14d'], SPR.drop.R);
+  drawUpMeter(188, d.bowels, POOP.readyAt, POOP.warnAt, ['#6b4a2b', '#c8945a'], SPR.poop.R);
 }
 
-function drawPoopMeter(x, value) {
-  const danger = value >= POOP.warnAt;
+function drawUpMeter(x, value, readyAt, warnAt, [notReady, ready], icon) {
+  const danger = value >= warnAt;
   const flash = danger && (state.tick >> 3) % 2;
   const fill = Math.round((20 * value) / 100);
   px(ctx, x, 3, 6, 20, '#2a2a2a');
-  px(ctx, x, 23 - fill, 6, fill, danger ? (flash ? '#ffffff' : '#ff5a5a') : value >= POOP.readyAt ? '#c8945a' : '#6b4a2b');
-  sprite(SPR.poop.R, x + 9, 13);
+  px(ctx, x, 23 - fill, 6, fill, danger ? (flash ? '#ffffff' : '#ff5a5a') : value >= readyAt ? ready : notReady);
+  sprite(icon, x + 9, 13);
 }
 
 function drawBanner(str) {
