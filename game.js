@@ -68,7 +68,8 @@ const CLOCK = { start: 7 * 60, minutesPerTick: 0.05 };
 const HEARING_TICKS = 180;
 const FAST_SCARE_TICKS = 600;
 const REGROW_TICKS = 1800;
-const GRASS = { thinAt: 3, muddyAt: 6 };
+const GRASS = { thinAt: 3, deadAt: 6, perPee: 3 };
+const WORN_LOOK = { walk: ['l', 'w'], pee: ['y', 'z'] };
 const BLADDER = { fillPerTick: 100 / (60 * 120), perDrink: 40, reliefAt: 50, emptyAt: 15, warnAt: 80 };
 const PEE_TICKS = 50;
 const DRINK_TICKS = 45;
@@ -442,7 +443,7 @@ function updateRegrow() {
     const halfway = HALFWAY_BACK[state.tiles[g.r][g.c]];
     if (g.t === REGROW_TICKS / 2 && halfway) {
       state.tiles[g.r][g.c] = halfway;
-      if (halfway === 'l') state.wear.set(key, GRASS.thinAt);
+      if (halfway === 'l' || halfway === 'y') state.wear.set(key, GRASS.thinAt);
       state.bgDirty = true;
       state.mapVersion++;
     }
@@ -464,16 +465,24 @@ function wearGrass(d) {
   if (key === d.lastTile) return;
   d.lastTile = key;
 
+  if (wear(x, y, d.sprinting ? 2 : 1, 'walk') === 'dead') award(POINTS.mud, 'MUD', x, d.y - 10);
+}
+
+function wear(x, y, amount, cause) {
+  const c = Math.floor(x / TILE);
+  const r = Math.floor(y / TILE);
+  const key = r * COLS + c;
   const t = state.tiles[r][c];
-  if (t !== '.' && t !== 'l') return;
-  const passes = (state.wear.get(key) ?? 0) + (d.sprinting ? 2 : 1);
-  state.wear.set(key, passes);
-  if (passes >= GRASS.muddyAt) {
-    damage(x, y, 'w');
-    award(POINTS.mud, 'MUD', x, d.y - 10);
-  } else if (passes >= GRASS.thinAt && t === '.') {
-    damage(x, y, 'l');
+  if (!'.ly'.includes(t)) return null;
+  const total = (state.wear.get(key) ?? 0) + amount;
+  state.wear.set(key, total);
+  const [thin, dead] = WORN_LOOK[cause];
+  if (total >= GRASS.deadAt) {
+    damage(x, y, dead);
+    return 'dead';
   }
+  if (total >= GRASS.thinAt && t === '.') damage(x, y, thin);
+  return 'worn';
 }
 
 const isGarden = t => t === 'P' || t === 'M';
@@ -841,13 +850,12 @@ function pee() {
     award(POINTS.peeOnDeck, 'PEED ON DECK', x, d.y - 10);
     return SFX.bad();
   }
-  if (t === 'y' || t === 'z') {
-    damage(x, y, 'z');
+  const result = t === 'w' || t === 'z' ? (damage(x, y, 'z'), 'dead') : wear(x, y, GRASS.perPee, 'pee');
+  if (result === 'dead') {
     state.tidyToday = false;
     award(POINTS.deadGrass, 'DEAD GRASS', x, d.y - 10);
     return SFX.bad();
   }
-  if (t === '.' || t === 'l') damage(x, y, 'y');
   if (relief) award(POINTS.peeRelief, 'RELIEF', x, d.y - 10);
   else say('pee', x, d.y - 10);
 }

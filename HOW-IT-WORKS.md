@@ -91,7 +91,7 @@ The map is a 21×12 grid of 16-pixel tiles. Each letter has a drawing function i
 - **Pre-rendering.** The yard is painted once onto a hidden canvas (`bg`) and copied each frame. It's only repainted when `state.bgDirty` is true.
 - **Solid tiles.** `SOLID = 'FGHDTNOqV'` lists the tiles the dog can't enter. The neighbor's yard (`q`) is solid, which keeps the dog on our side of the fence.
 - **The map can change.** Trampling or a hungry squirrel turns `M` into `x` (torn-up dirt), and digging turns `.` into `h` (a hole).
-- **Grass wears down.** `wearGrass()` counts each time the dog's feet enter a grass tile, and running counts twice. The counts live in `state.wear`, keyed by tile. At 3 passes the tile becomes `l` (thin grass), and at 6 it becomes `w` (mud). The dog only counts as entering when its feet move to a *new* tile (`lastTile`), so standing still or wiggling inside a tile doesn't wear anything.
+- **Grass wears down.** Every grass tile has one damage count in `state.wear`, and `wear(x, y, amount, cause)` is the only thing that adds to it. Walking into a tile adds 1, running adds 2, and a pee adds 3. At 3 the tile thins, and at 6 it dies. The *cause* only picks the look: walking makes `l` then `w` (mud), and pee makes `y` then `z` (dead straw). So pee and paws stack: pee on a path you've worn thin and it dies, or run across a pee spot and it turns to mud. The dog only counts as entering when its feet move to a *new* tile (`lastTile`), so standing still or wiggling inside a tile doesn't wear anything.
 - **The map heals.** `damage()` changes a tile and also adds a timer to `state.regrow`. Halfway through, `x` becomes `s` (sprouts). When the timer ends, the tile goes back to whatever the original `MAP` had there. The original map never changes, so it doubles as the "how it should look" copy.
 
 ## 5. All the game's data lives in `state`
@@ -292,8 +292,8 @@ All the values are in `POINTS` at the top of `game.js`:
 | Tidy yard: a whole day with no trampling or digging | +500 at midnight |
 | Squirrel eats a plant | −5 |
 | Trample plants / tomatoes | −30 / −50 |
-| Wear grass down to mud (6 passes) | −5 |
-| Pee on the same spot twice (kills the grass) | −20 |
+| Wear grass down to mud (6 wear: 1 per walk, 2 per run, 3 per pee) | −5 |
+| Pee kills worn grass (a pee spot or a worn path) | −20 |
 | Pee or poop on plants, or pee on the deck | −25 |
 | A friend steps in poop or trips in a hole | −100 |
 | Dig a hole / dig the garden | −15 / −25 |
@@ -313,12 +313,14 @@ All the values are in `POINTS` at the top of `game.js`:
 **The bladder meter** (`PEE`) is a second resource meter, one that fills instead of draining. It fills on its own over about 2 minutes, and each drink from the bowl adds 40. That makes the bowl a trade-off: +15 now, but you'll need to go sooner. Peeing (`pee()`) looks at the tile under the dog's feet:
 
 ```
-  grass or thin grass  →  y (yellowed spot)    +20 if the meter was half full or more
-  y or z (peed before) →  z (dead straw)       −20
-  plants / tomatoes    →  x (torn up)          −25
+  adds 3 wear; still under 6     →  y (yellowed spot)   +20 if the meter was half full or more
+  adds 3 wear; reaches 6         →  z (dead straw)      −20   (a pee spot, or grass worn thin)
+  already mud or dead            →  z (dead straw)      −20
+  plants / tomatoes              →  x (torn up)         −25
+  deck                           →  no change           −25
 ```
 
-The game remembers where you've peed by changing the tile itself, not with a separate list. A yellowed `y` tile *is* the memory, and when it grows back to grass, the dog can use that spot again. If the meter hits 100, the dog has an accident wherever it's standing: no points, and the same grass rules apply.
+The wear count is the memory. A pee spot sits at 3, so a second pee there reaches 6 and kills it. A spot you've walked across twice sits at 2, so one pee there only yellows it. When a tile grows back halfway, its count drops to 3, and when it grows back fully, the count is cleared. If the meter hits 100, the dog has an accident wherever it's standing: no points, and the same grass rules apply.
 
 **Meals and cookouts** are scheduled events. `updateMealsAndCookouts(before)` compares the clock before and after each tick and asks "did we just cross 7:00?" That's an **edge trigger**: it fires once at the moment the time passes the mark, not on every tick while it's 7-something. The food bowl and the burger sit two tiles apart on purpose, so dinner and temptation are side by side. The grill tile `R` is solid, so the dog can't stand on it, but its mouth reaches over the edge. Get within 48px and you'll hear `sniff sniff`, and at 14px the burger is gone.
 
