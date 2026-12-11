@@ -531,6 +531,7 @@ function reset() {
     packages: [],
     poops: [],
     puddles: [],
+    tallies: {},
     mapVersion: 0,
     regrow: [],
     floats: [],
@@ -822,7 +823,13 @@ function followPath(p, speed) {
   return ++p.step >= p.path.length;
 }
 
+function tally(who, what) {
+  const row = (state.tallies[who] ??= { pets: 0, scared: 0 });
+  row[what]++;
+}
+
 function scareOff(p, exit) {
+  if (!p.fleeing) tally(p.kind ?? 'burglar', 'scared');
   p.fleeing = true;
   p.path = [exit];
   p.step = 0;
@@ -836,6 +843,7 @@ const cueSpot = p => ({ x: Math.min(W - 10, p.path[0].x + 12), y: Math.max(6, p.
 
 function scareOffUnseen(p, spot) {
   const y = spot.y + 18;
+  tally(p.kind ?? 'burglar', 'scared');
   if (p === state.burglar) {
     award(POINTS.scareOffBurglar + POINTS.fastScareBonus, 'BURGLAR', spot.x, y);
     banner('IT WAS A BURGLAR!');
@@ -921,6 +929,8 @@ function bark() {
   for (const s of state.squirrels) {
     if (dist(cx, cy, s.x, s.y) < 72) {
       hadTarget = true;
+      if (!s.tallied) tally(s.kind, 'scared');
+      s.tallied = true;
       s.scared = 60;
     }
   }
@@ -932,6 +942,7 @@ function bark() {
     spookSkunk(k);
   } else if (skunkDist < STINK.shooRadius) {
     hadTarget = true;
+    tally('skunk', 'scared');
     k.leaving = true;
     say('shoo', k.x, k.y - 16);
   }
@@ -1001,6 +1012,7 @@ function askForPets() {
     friend.pettedAt = state.tick;
     const [points, label] = PETS_FROM[friend.kind] ?? [POINTS.pets, 'PETS'];
     award(points, label, friend.x + 12, friend.y - 10);
+    tally(friend.kind, 'pets');
     for (let i = 0; i < 3; i++) state.hearts.push({ x: cx - 10 + i * 8, y: d.y - 4 - i * 4, t: 60 });
     SFX.good();
     return;
@@ -1010,6 +1022,7 @@ function askForPets() {
   if (inReach(b) && !b.petted) {
     b.petted = true;
     award(POINTS.petsFromBurglar, 'TRAITOR', b.x + 12, b.y - 10);
+    tally('burglar', 'pets');
     SFX.bad();
     return;
   }
@@ -1366,6 +1379,7 @@ function spawnSkunk() {
 
 function spookSkunk(k) {
   if (k.leaving) return;
+  tally('skunk', 'scared');
   k.leaving = true;
   const d = state.dog;
   d.stink = STINK.ticks;
@@ -1410,6 +1424,8 @@ function spawnCat() {
 }
 
 function spookCat(cat) {
+  if (!cat.tallied) tally('cat', 'scared');
+  cat.tallied = true;
   if (cat.scared === 0) say('HISS', cat.x, cat.y - 16, '#d0d0d8');
   cat.scared = CAT.scaredTicks;
 }
