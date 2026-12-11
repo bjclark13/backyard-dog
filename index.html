@@ -104,6 +104,15 @@
   #tally td:not(:first-child) { text-align: right; color: #ffe14d; }
   .open-buttons { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
 
+  .fs body { height: 100vh; padding: 0; gap: 0; justify-content: center; overflow: hidden; background: #0c120a; }
+  .fs h1, .fs .help, .fs .open-buttons { display: none; }
+  .fs canvas {
+    box-sizing: border-box;
+    width: min(100vw, calc((100vh - 8px) * 336 / 218 + 8px));
+    border-width: 4px;
+    box-shadow: none;
+  }
+
   .pad, .buttons, .system, .rotate { display: none; }
 
   .touch body {
@@ -247,10 +256,12 @@
     <li><kbd>S</kbd> / <kbd>P</kbd> sit for pets</li>
     <li><kbd>R</kbd> restart</li>
     <li><kbd>?</kbd> / <kbd>H</kbd> scoring, <kbd>T</kbd> who you've met</li>
+    <li><kbd>F</kbd> full screen</li>
   </ul>
   <div class="open-buttons">
     <button class="open-scoring" data-open="scoring">HOW SCORING WORKS (?)</button>
     <button class="open-scoring" data-open="tally">WHO YOU'VE MET (T)</button>
+    <button class="open-scoring" id="fullscreen">FULL SCREEN (F)</button>
   </div>
   <dialog class="scoring" id="scoring">
     <div class="sheet">
@@ -348,8 +359,27 @@
       for (const dlg of document.querySelectorAll('dialog')) {
         dlg.addEventListener('click', e => (e.target === dlg || e.target.closest('[data-close]')) && dlg.close());
       }
+      const root = document.documentElement;
+      function toggleFullscreen() {
+        if (document.fullscreenElement || document.webkitFullscreenElement) {
+          (document.exitFullscreen ?? document.webkitExitFullscreen).call(document);
+        } else {
+          (root.requestFullscreen ?? root.webkitRequestFullscreen).call(root);
+        }
+      }
+      const syncFullscreen = () => root.classList.toggle('fs', !!(document.fullscreenElement || document.webkitFullscreenElement));
+      document.addEventListener('fullscreenchange', syncFullscreen);
+      document.addEventListener('webkitfullscreenchange', syncFullscreen);
+      document.getElementById('fullscreen').addEventListener('click', e => {
+        e.currentTarget.blur();
+        toggleFullscreen();
+      });
+
       const SHORTCUTS = { '?': 'scoring', h: 'scoring', t: 'tally' };
       addEventListener('keydown', e => {
+        if (e.key.toLowerCase() === 'f' && !e.repeat && !e.metaKey && !e.ctrlKey && !document.querySelector('dialog[open]')) {
+          return toggleFullscreen();
+        }
         const id = SHORTCUTS[e.key.toLowerCase()];
         if (!id || e.repeat) return;
         e.preventDefault();
