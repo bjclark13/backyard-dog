@@ -140,7 +140,7 @@ Modes also decide what touching means. Running into a friend while in `walk` mod
 
 | Time | What changes |
 |---|---|
-| 8pm–6am | squirrels stop spawning and any still out head home; burglars come 3× as often |
+| 8pm–6am | squirrels stop spawning and any still out head home; burglars come 2× as often (`SPAWN.nightBurglars`) |
 | 7am, 6pm | the food bowl fills (`MEALS`) |
 | 12–2pm, 5–7pm | a burger sits on the grill (`COOKOUTS`) |
 | midnight | the day counter goes up, and if `tidyToday` is still true, you get the tidy-yard bonus |
@@ -204,7 +204,13 @@ path: () => [GATE_SPOT, mid(), { ...DOOR_SPOT, wait: 60, drop: true }, mid(), GA
 
 Breadth-first search (BFS) explores in rings outward from the start, like a ripple. That's why the first route it finds is a shortest one. The result is a list of tile centers to walk through, kept in `p.route`.
 
-**3. The step: steering.** Each tick, `walk()` heads toward the next tile on the route. Friends also get pushed away from the dog (`steerAroundDog()`). The push gets stronger the closer the dog is, within `AVOID_RADIUS`, and it's added to the direction they want to go. Adding the two together is what makes them curve around you instead of stopping. Burglars don't dodge, so they stay catchable.
+**3. The step: steering.** Each tick, `walk()` heads toward the next tile on the route. Friends also get pushed away from the dog (`steerAroundDog()`). The push gets stronger the closer the dog is, within `AVOID_RADIUS`, and it's added to the direction they want to go. Adding the two together is what makes them curve around you instead of stopping.
+
+Burglars dodge an awake dog too, and they walk right over a napping one. That's why catching takes a *moving* dog: standing still in their path no longer earns +500. Three more rules in `guardCheck()` and `updateBurglar()` keep them from getting stuck or exploited:
+
+- **Switching entries.** If the dog is within `GUARD.radius` of their door or window, they switch to the other one, once.
+- **Giving up.** If the dog is still guarding after the switch and they're pinned next to it for 8 seconds (`GUARD.patience`), they give up (+50).
+- **Slipping past.** If they've made less than 8px of progress in 1.5 seconds anywhere else, the dog is just in the way, so they ignore it for 2 seconds and slip by. This is a **progress check** rather than a "did I move this tick" check, because steering makes stuck people jitter back and forth.
 
 Finally, a step is only taken if the feet would land on a walkable tile (`personCanStand()`), checking X and Y separately like the dog's walls. That last check is a safety net, so even a strong push away from the dog can't shove anyone into the beds.
 
@@ -267,7 +273,8 @@ All the values are in `POINTS` at the top of `game.js`:
 
 | Event | Points |
 |---|---|
-| Catch a burglar | +500 |
+| Catch a burglar (you have to be moving) | +500 |
+| Guard their way in until a burglar gives up | +50 |
 | Bark away an unseen burglar / friend | +400 / −150 |
 | Scare a burglar off (3 barks) | +100, plus up to +300 for speed |
 | Burglar steps in poop | +150 |
@@ -280,8 +287,8 @@ All the values are in `POINTS` at the top of `game.js`:
 | Bark at a burglar | +25 |
 | Get pets from a friend (once each) | +50 |
 | Get pets from a burglar | −100 |
-| Napping | +1 / 2 sec |
-| Stay quiet, every 10s without a bark | +10, +20, ... up to +50 |
+| Napping | +1 / sec |
+| Stay quiet, every 10s without a bark | +5, +10, ... up to +25 |
 | Tidy yard: a whole day with no trampling or digging | +500 at midnight |
 | Squirrel eats a plant | −5 |
 | Trample plants / tomatoes | −30 / −50 |
@@ -296,6 +303,10 @@ All the values are in `POINTS` at the top of `game.js`:
 | Jump on a friend | −250 |
 | Eat the burger off the grill | −300 |
 | **Fill the bark meter** | **BAD DOG: score to 0** |
+
+**Bad dog is slow.** When the score is below zero, `dogPace()` drops the dog to 60% speed (`BAD_DOG_PACE`). Everyone else keeps their normal speed, so digging yourself into a hole makes it harder to climb out. The halo is the mirror image: it speeds *everything* up.
+
+**Balancing with a simulation.** To answer "does napping pay?", a headless script plays 10 and 30 minutes with no input and adds up every score label. Pure napping comes out around +250 after 10 minutes and +1500 after 30. Burglars cost the most, quiet and nap points earn the most, and the halo doubles the earnings once you pass 1000. Squirrels and burglars come on timers in `SPAWN`, so tuning is mostly changing those ranges and running the script again.
 
 **The fast-scare bonus** slides down over time. The burglar records `shownAt` when they step in, and the bonus is `300 × (1 − elapsed / 600 ticks)`. Scaring them off instantly gets the full +300, and after 10 seconds the bonus is 0. This is a **linear falloff**, a common way to reward speed without a hard cutoff.
 
@@ -315,7 +326,7 @@ The body meters (pee and poop) fill *upward* and sit side by side as short verti
 
 **The bark meter** (the long `BARK` bar) shows how annoyed the household is getting. Each bark adds 12. A bark at nothing adds 6 more and a bark at a friend adds 12 more. The meter drains slowly (`BARK_METER.drain`), and above 70 it flashes red. It's a **resource meter**: the drain rate is the real rule, and it limits barking to about one every 2 seconds.
 
-**The quiet bonus** is the other side of the bark meter. The meter punishes barking too much, and this rewards not barking at all. `rewardQuiet()` checks how long it's been since `lastBark`. Every 10 seconds (`QUIET.ticks`), it pays `10 × streak`, and the streak grows to 5. Any bark sets the streak back to 0. This is a **streak multiplier**: a mistake costs more than the next payout, because you also lose the climb back up. A minute of silence pays 200. Barking once at the 50-second mark costs you the +50 payouts you were about to get, plus the climb back up.
+**The quiet bonus** is the other side of the bark meter. The meter punishes barking too much, and this rewards not barking at all. `rewardQuiet()` checks how long it's been since `lastBark`. Every 10 seconds (`QUIET.ticks`), it pays `5 × streak`, and the streak grows to 5. Any bark sets the streak back to 0. This is a **streak multiplier**: a mistake costs more than the next payout, because you also lose the climb back up. A minute of silence pays 100. Barking once at the 50-second mark costs you the +25 payouts you were about to get, plus the climb back up.
 
 ## 13. Halo mode and winning at 10k
 
@@ -347,6 +358,22 @@ The halo and legend effects check the *current* score, so a BAD DOG takes them a
 5. Floating text, last, so it's always readable.
 
 The leaves are drawn once at startup onto their own small canvas (`canopy`) and copied each frame, like the sprites. Drawing about 2,000 single pixels every frame would be wasteful for something that never changes.
+
+## Recording a play session
+
+`recorder.js` loads before `game.js` and keeps every session in `localStorage` under `backyard-dog-log`, up to the last 10. The game calls `log(...)` at a few spots, and each event is `[tick, type, ...data]`:
+
+| Type | Data |
+|---|---|
+| `key` / `up` | the key pressed or released |
+| `pts` | points and label, for every score change |
+| `banner` | the banner text |
+| `burglar` | gate or side, door or window, sneaky? |
+| `friend` | which kind arrived |
+| `snap` | every 10s: score, clock minutes, dog mode, x, y, bark, pee, poo |
+| `reset` | the score when you pressed R |
+
+To grab it, open the browser console and run `copy(localStorage['backyard-dog-log'])`. The joystick on mobile isn't logged key by key, but the 10-second snapshots show where the dog went. In `node` tests there's no `recorder`, so `log()` checks `typeof recorder` and does nothing. (`globalThis.recorder` wouldn't work: a top-level `const` in a script is global, but it isn't a property of `window`.)
 
 ## Things to try next
 

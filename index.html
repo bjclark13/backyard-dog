@@ -184,7 +184,8 @@
   <details class="scoring">
     <summary>How scoring works</summary>
     <table>
-      <tr><td>Catch a burglar</td><td>+500</td></tr>
+      <tr><td>Catch a burglar (you have to be moving)</td><td>+500</td></tr>
+      <tr><td>Guard their way in until a burglar gives up</td><td>+50</td></tr>
       <tr><td>Bark away a noise at the gate (2 barks): burglar or friend?</td><td>+400 / −150</td></tr>
       <tr><td>Scare off a burglar (3 barks), faster = more</td><td>+100 to +400</td></tr>
       <tr><td>Burglar steps in your poop</td><td>+150</td></tr>
@@ -196,8 +197,8 @@
       <tr><td>Scare a squirrel off a plant it's eating</td><td>+25</td></tr>
       <tr><td>Get pets from a friend</td><td>+50</td></tr>
       <tr><td>Bark at a burglar</td><td>+25</td></tr>
-      <tr><td>Nap</td><td>+1 / 2 sec</td></tr>
-      <tr><td>Stay quiet (every 10 sec without barking, grows)</td><td>+10 up to +50</td></tr>
+      <tr><td>Nap</td><td>+1 / sec</td></tr>
+      <tr><td>Stay quiet (every 10 sec without barking, grows)</td><td>+5 up to +25</td></tr>
       <tr><td>Tidy yard: a whole day without trampling or digging</td><td>+500</td></tr>
       <tr><td>Squirrel eats a plant</td><td>−5</td></tr>
       <tr><td>Trample plants / tomatoes</td><td>−30 / −50</td></tr>
@@ -213,10 +214,12 @@
       <tr><td>Burglar gets inside</td><td>−200</td></tr>
       <tr><td>Jump on a friend</td><td>−250</td></tr>
       <tr><td>Fill the bark meter</td><td>BAD DOG: score 0</td></tr>
+      <tr><td>Below 0 points</td><td>Bad dog: you move slower</td></tr>
       <tr><td>1,000 points</td><td>Halo: 2× speed, 2× points</td></tr>
       <tr><td>10,000 points</td><td>You win! (and ???)</td></tr>
     </table>
   </details>
+  <script src="recorder.js"></script>
   <script src="game.js"></script>
   <script src="touch.js"></script>
 </body>

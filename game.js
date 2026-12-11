@@ -29,7 +29,7 @@ const POINTS = {
   burglar: 500,
   scareBurglar: 25,
   nap: 1,
-  quietDog: 10,
+  quietDog: 5,
   trampleGarden: -30,
   trampleTomato: -50,
   digGrass: -15,
@@ -53,6 +53,7 @@ const POINTS = {
   mud: -5,
   food: 50,
   poopMine: 150,
+  guarded: 50,
   burglarBlocked: 100,
   ateBurger: -300,
   scaredOffUnseenFriend: -150,
@@ -81,6 +82,12 @@ const MEALS = [7, 18];
 const COOKOUTS = [[12, 14], [17, 19]];
 const SQUIRREL_MUNCH_TICKS = 90;
 const QUIET = { ticks: 600, maxStreak: 5 };
+const SPAWN = { squirrel: [480, 900], burglar: [3000, 4800], nightBurglars: 2, friend: [700, 1300] };
+const GUARD = { radius: 56, patience: 480, stuckTicks: 90, slipTicks: 120 };
+const between = ([lo, hi]) => lo + Math.random() * (hi - lo);
+function log(...event) {
+  if (typeof recorder !== 'undefined') recorder.log(state.tick, ...event);
+}
 const FLEE_SPEEDUP = 2.5;
 const NERVE = { friend: 2, burglar: 3, unseen: 2 };
 const GATE_GAP_TICKS = 120;
@@ -363,6 +370,7 @@ const SFX = {
 
 let state;
 function reset() {
+  if (state) log('reset', state.score);
   document.documentElement.classList.remove('paused');
   state = {
     score: 0,
@@ -483,15 +491,19 @@ function say(text, x, y, color = '#ffffff') {
 const hasHalo = () => state.score >= HALO_SCORE;
 const isLegend = () => state.score >= LEGEND_SCORE;
 const pace = () => (hasHalo() ? 2 : 1);
+const BAD_DOG_PACE = 0.6;
+const dogPace = () => (state.score < 0 ? BAD_DOG_PACE : pace());
 
 function award(points, label, x, y) {
   const n = points > 0 && hasHalo() ? points * 2 : points;
   state.score += n;
+  log('pts', n, label);
   say(`${label} ${n > 0 ? '+' : ''}${n}`, x, y, n > 0 ? '#ffe14d' : '#ff5a5a');
 }
 
 function banner(text, t = 120) {
   state.banner = { text, t };
+  log('banner', text);
 }
 
 function badDog(reason, x, y) {
@@ -660,6 +672,7 @@ function setPaused(paused) {
 
 function pressKey(k) {
   held.add(k);
+  log('key', k);
   if (k === 'r') return reset();
   if (k === 'escape') setPaused(!state.paused);
   if (state.paused) return;
@@ -671,7 +684,10 @@ function pressKey(k) {
   if (k === 'o') startPoop();
 }
 
-const releaseKey = k => held.delete(k);
+function releaseKey(k) {
+  held.delete(k);
+  log('up', k);
+}
 
 addEventListener('keydown', e => {
   const k = e.key.toLowerCase();
@@ -966,7 +982,7 @@ function updateDog() {
   if (d.mode === 'nap') {
     if (!dx && !dy) {
       d.napTicks++;
-      if (d.napTicks % 120 === 0) award(POINTS.nap, 'Zzz', d.x + 24, d.y);
+      if (d.napTicks % 60 === 0) award(POINTS.nap, 'Zzz', d.x + 24, d.y);
       return;
     }
     d.mode = 'idle';
@@ -999,7 +1015,7 @@ function updateDog() {
     return;
   }
 
-  const speed = (d.sprinting ? SPEED.chase : SPEED.walk) * pace();
+  const speed = (d.sprinting ? SPEED.chase : SPEED.walk) * dogPace();
   const len = Math.hypot(dx, dy);
   const mx = (dx / len) * speed;
   const my = (dy / len) * speed;
@@ -1106,7 +1122,8 @@ function spawnBurglar(sneaky = false) {
     hidden: sneaky ? SNEAK_TICKS : HEARING_TICKS, silent: sneaky, cue: randomGateCue(), avoidHoles: true,
   };
   if (!sneaky) SFX[state.burglar.cue]();
-  state.nextBurglar = 1500 + Math.random() * 900;
+  state.nextBurglar = between(SPAWN.burglar);
+  log('burglar', fromSide ? 'side' : 'gate', entry === DOOR_SPOT ? 'door' : 'window', sneaky);
 }
 
 const usesGate = p => p.path[0] === GATE_SPOT;
@@ -1116,6 +1133,31 @@ const gateBusy = () =>
 function arrive(p) {
   p.shownAt = state.tick;
   if (p.kind === 'delivery' && !state.burglar && Math.random() < SNEAK_CHANCE) spawnBurglar(true);
+}
+
+function guardCheck(b, d) {
+  const dogX = d.x + 16;
+  const dogY = d.y + 20;
+  const waypoint = b.path[b.step];
+  if (b.step < b.path.length - 1 && dist(dogX, dogY, waypoint.x + PERSON_FEET.x, waypoint.y + PERSON_FEET.y) < AVOID_RADIUS) {
+    b.step++;
+    b.route = null;
+  }
+  const target = b.path.at(-1);
+  const guarded = dist(d.x + 16, d.y + 20, target.x + PERSON_FEET.x, target.y + PERSON_FEET.y) < GUARD.radius;
+  if (guarded && !b.switched) {
+    b.switched = true;
+    b.path[b.path.length - 1] = target === DOOR_SPOT ? WINDOW_SPOT : DOOR_SPOT;
+    b.route = null;
+    return;
+  }
+  const near = dist(b.x + PERSON_FEET.x, b.y + PERSON_FEET.y, d.x + 16, d.y + 20) < AVOID_RADIUS + 8;
+  b.stalled = guarded && near ? (b.stalled ?? 0) + 1 : 0;
+  if (b.stalled < GUARD.patience) return;
+  award(POINTS.guarded, 'GUARDED', b.x + 12, b.y - 10);
+  banner('BURGLAR GAVE UP!');
+  SFX.good();
+  scareOff(b, b.from);
 }
 
 function updateBurglar() {
@@ -1136,6 +1178,10 @@ function updateBurglar() {
     return;
   }
 
+  if (b.slip > 0) b.slip--;
+  b.avoidDog = d.mode !== 'nap' && !(b.slip > 0);
+  if (!b.fleeing && b.avoidDog) guardCheck(b, d);
+
   if (b.frozen > 0) {
     b.frozen--;
   } else if (followPath(b, SPEED.burglar * (b.fleeing ? FLEE_SPEEDUP : 1))) {
@@ -1146,6 +1192,13 @@ function updateBurglar() {
     }
     state.burglar = null;
     return;
+  }
+
+  if (!b.anchor || b.frozen || b.wait || b.stalled || dist(b.x, b.y, b.anchor.x, b.anchor.y) > 8) {
+    b.anchor = { x: b.x, y: b.y, t: state.tick };
+  } else if (state.tick - b.anchor.t > GUARD.stuckTicks) {
+    b.slip = GUARD.slipTicks;
+    b.anchor = null;
   }
 
   if (b.blocked) {
@@ -1164,7 +1217,7 @@ function updateBurglar() {
     scareOff(b, b.from);
   }
 
-  if (d.mode !== 'nap' && overlap(dogBox(d), personBox(b))) {
+  if (d.mode === 'walk' && overlap(dogBox(d), personBox(b))) {
     award(POINTS.burglar, 'GOTCHA', b.x + 12, b.y - 10);
     banner('BURGLAR CAUGHT!');
     SFX.great();
@@ -1189,6 +1242,7 @@ function spawnFriend() {
     hidden: HEARING_TICKS, cue, hasBox: kind === 'delivery', avoidDog: true,
   });
   SFX[cue]();
+  log('friend', kind);
 }
 
 function dropPackage(p) {
@@ -1272,16 +1326,16 @@ function updateSpawns() {
   const night = isNight();
   if (--state.nextSquirrel <= 0) {
     if (!night && state.squirrels.length < 2) spawnSquirrel();
-    state.nextSquirrel = 300 + Math.random() * 300;
+    state.nextSquirrel = between(SPAWN.squirrel);
   }
-  state.nextBurglar -= night ? 2 : 0;
+  state.nextBurglar -= night ? SPAWN.nightBurglars - 1 : 0;
   if (!state.burglar && --state.nextBurglar <= 0) {
     if (gateBusy()) state.nextBurglar = 60;
     else spawnBurglar();
   }
   if (--state.nextFriend <= 0) {
     if (state.people.length < 2) spawnFriend();
-    state.nextFriend = 700 + Math.random() * 600;
+    state.nextFriend = between(SPAWN.friend);
   }
 }
 
@@ -1290,6 +1344,10 @@ function dirt(x, y, color) {
 }
 
 function updateEffects() {
+  if (state.tick % 600 === 0) {
+    const d = state.dog;
+    log('snap', state.score, Math.round(state.minutes), d.mode, Math.round(d.x), Math.round(d.y), Math.round(d.barkMeter), Math.round(d.bladder), Math.round(d.bowels));
+  }
   for (const f of state.floats) { f.t--; f.y -= 0.35; }
   state.floats = state.floats.filter(f => f.t > 0);
   if (state.burger && state.tick % 10 === 0) {
