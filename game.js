@@ -57,7 +57,7 @@ const POINTS = {
   squirrelAte: -5,
   rabbitAte: -10,
   catGotAway: -150,
-  stinky: -2,
+  stinky: -25,
   holdingIt: -2,
   savedPlant: 25,
   drink: 15,

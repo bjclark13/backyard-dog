@@ -227,7 +227,7 @@ Finally, a step is only taken if the feet would land on a walkable tile (`person
 | how often | every 8–15s | every 40–70s |
 | caught / ate | +50 / −5 | +100 / −10 |
 
-**The skunk** has its own small brain (`updateSkunk()`), because it doesn't eat or flee. It comes in from a fence edge at night, wanders slowly, and leaves at dawn or after 40 seconds. Barking within 80px or walking into it sets `dog.stink`, which costs −2 every 2 seconds for 2 minutes and puffs green particles. Bark from farther away (80–160px, `STINK.shooRadius`) and it just leaves, no spray. A napping dog doesn't bother it. Spraying the stink as a timer instead of one big hit is a **damage-over-time** effect: the same −120 feels different spread out, and it keeps reminding you.
+**The skunk** has its own small brain (`updateSkunk()`), because it doesn't eat or flee. It comes in from a fence edge at night, wanders slowly, and leaves at dawn or after 40 seconds. Barking within 80px or walking into it sets `dog.stink`, which costs −25 every 2 seconds for 2 minutes (−1500 in all) and puffs green particles. Bark from farther away (80–160px, `STINK.shooRadius`) and it just leaves, no spray. A napping dog doesn't bother it. Spraying the stink as a timer instead of one big hit is a **damage-over-time** effect: the same −1500 feels different spread out, and it keeps reminding you.
 
 **The cat** is the reverse of a burglar: it comes *out* of our back door and sneaks toward a way out (the gate, the left fence, or the open right edge, `CAT_ESCAPES`). Bark within 80px or bump it and it hisses and runs back to the door (+75). If it reaches its escape first, it's gone (−150). It moves slowly, so about 8 seconds pass between "meow" and gone.
 
@@ -319,7 +319,7 @@ All the values are in `POINTS` at the top of `game.js`:
 | Stay quiet, every 10s without a bark | +5, +10, ... up to +25 |
 | Tidy yard: a whole day with no trampling or digging | +500 at midnight |
 | Squirrel eats a plant / rabbit eats lettuce | −5 / −10 |
-| Spook a skunk | −2 every 2s for 2 min (−120) |
+| Spook a skunk | −25 every 2s for 2 min (−1500) |
 | Hold it with PEE or POO in the red | −2 every 2s, each |
 | The cat gets away | −150 |
 | Trample plants / tomatoes | −30 / −50 |
