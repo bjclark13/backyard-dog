@@ -173,7 +173,7 @@ New people start with `hidden = HEARING_TICKS` (3 seconds). While hidden:
 
 Two numbers make this a real choice rather than a free win. If about 1 in 3 noises is a burglar, barking at every noise averages `(400 − 2 × 150) / 3 ≈ +33`. That's barely worth it after bark meter costs, so whether to bark is a real decision. If friends only cost −50, you'd bark at every noise. Tune `scaredOffUnseenFriend` to make the gamble riskier or safer.
 
-The neighbor's door always goes `*creak*`, because that noise can only be the neighbor. Barking it away still costs −150.
+The neighbor's house door always goes `*creak*`, because that noise can only be the neighbor. Barking it away still costs −150. But half the time the neighbor comes around the side of our house instead, waits by our back door, and leaves the same way. From the side they make the same random noises a burglar does, so a noise at the side is a gamble too.
 
 **One at a time at the gate.** `gateBusy()` is true while anyone is still unseen at the gate, and for 2 seconds after they step in (`GATE_GAP_TICKS`). Nobody new starts at the gate while it's busy, so two noises never overlap. Friends also stay away while a burglar is around.
 
@@ -208,7 +208,7 @@ Breadth-first search (BFS) explores in rings outward from the start, like a ripp
 
 Burglars dodge an awake dog too, and they walk right over a napping one. That's why catching takes a *moving* dog: standing still in their path no longer earns +500. Three more rules in `guardCheck()` and `updateBurglar()` keep them from getting stuck or exploited:
 
-- **Switching entries.** If the dog is within `GUARD.radius` of their door or window, they switch to the other one, once.
+- **Choosing an entry.** On the last leg, `chooseEntry()` runs every half second and picks the closest entry that's still open (see *Two ways in* below).
 - **Giving up.** If the dog is still guarding after the switch and they're pinned next to it for 8 seconds (`GUARD.patience`), they give up (+50).
 - **Slipping past.** If they've made less than 8px of progress in 1.5 seconds anywhere else, the dog is just in the way, so they ignore it for 2 seconds and slip by. This is a **progress check** rather than a "did I move this tick" check, because steering makes stuck people jitter back and forth.
 
@@ -248,9 +248,18 @@ Two details make this work:
 
 Holes cost −15 each and grow back in 30 seconds, so a wall is expensive and temporary. You build it when you hear the gate, not ahead of time.
 
-**Two ways in.** Each burglar picks the back door or the window (`W`, left of the door) when they spawn, and you can't tell which until they move. Sitting in front of the door only covers half of them. That's a classic tower-defense move: more than one lane, so a single choke point isn't enough.
+**Two ways in.** Every burglar can use the back door or the window (`W`, left of the door). On the last leg of their walk, `chooseEntry()` runs BFS to both and takes the shortest route that's still open. An entry counts as closed when an awake dog is guarding it (`isGuarded()`, within `GUARD.radius`) or when holes cut off every route to it. They check again every half second (`GUARD.rethinkTicks`), so if you leave the door to cover the window, they turn back toward the door.
 
-**Two ways in, too.** Half of normal burglars come through the gate. The other half come around the side of the house onto the deck at the bottom right (`SIDE_SPOT`), and their noise comes from there. Side burglars skip the walk through the yard and head straight for the door or window, so they're faster. Each burglar remembers where they came from (`from`) and flees back that way. Sneaky burglars always come through the gate, because they're hiding behind a delivery. A wall of holes at the gate does nothing against a side burglar, so you can't guard both at once.
+```
+  dog guards door     → go to window
+  holes cut off window → go to door
+  both guarded        → wait at the nearer one; give up after 8s   (+50)
+  no route to either  → give up                                    (+100)
+```
+
+Checking twice a second instead of every tick is a small form of **hysteresis**. Without it, a dog standing halfway between could make a burglar flip targets 60 times a second and jitter in place. That's a classic tower-defense move too: more than one lane, so a single choke point isn't enough.
+
+**Two ways in, too.** Half of normal burglars come through the gate. The other half come around the side of the house onto the deck at the bottom right (`SIDE_SPOT`), and their noise comes from there. Side burglars skip the walk through the yard and head straight for the door or window, so they're faster. Everyone, burglar or friend, remembers where they came from (`from`) and leaves that way when scared off. Sneaky burglars always come through the gate, because they're hiding behind a delivery. A wall of holes at the gate does nothing against a side burglar, so you can't guard both at once.
 
 **Poop is a mine.** You can only go when the `POO` meter is at least 40. It fills over 4 minutes on its own, and each meal adds 25, so you get about one mine per meal. At 100 the dog goes wherever it's standing (`UH OH`). `poop()` drops `{x, y, t}` into `state.poops`. People don't steer around poop, so it works best on their route between the gate and the door. `steppedInPoop(p)` checks the person's feet against each poop every tick: a burglar runs off (+150), and a friend goes home to clean their shoe (−100). The same mine works on both, so where you put it is a gamble, like barking at the gate. Each poop dries up after 2 minutes (`POOP.lastsTicks`).
 

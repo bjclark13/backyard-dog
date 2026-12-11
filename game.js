@@ -84,7 +84,7 @@ const COOKOUTS = [[12, 14], [17, 19]];
 const SQUIRREL_MUNCH_TICKS = 90;
 const QUIET = { ticks: 600, maxStreak: 5 };
 const SPAWN = { squirrel: [480, 900], burglar: [3000, 4800], nightBurglars: 2, friend: [700, 1300] };
-const GUARD = { radius: 56, patience: 480, stuckTicks: 90, slipTicks: 120 };
+const GUARD = { radius: 56, patience: 480, stuckTicks: 90, slipTicks: 120, rethinkTicks: 30 };
 const between = ([lo, hi]) => lo + Math.random() * (hi - lo);
 function log(...event) {
   if (typeof recorder !== 'undefined') recorder.log(state.tick, ...event);
@@ -301,11 +301,13 @@ const FRIENDS = {
   },
   neighbor: {
     label: 'NEIGHBOR',
-    cue: 'creak',
     hours: [7, 22],
     exit: NEIGHBOR_DOOR,
     speed: SPEED.neighbor,
-    path: () => [NEIGHBOR_DOOR, { x: 22, y: 70 }, { x: 36, y: 24, wait: 150 }, { x: 30, y: 76, wait: 120 }, NEIGHBOR_DOOR],
+    path: () =>
+      state.burglar || sideBusy() || Math.random() < 0.5
+        ? [NEIGHBOR_DOOR, { x: 22, y: 70 }, { x: 36, y: 24, wait: 150 }, { x: 30, y: 76, wait: 120 }, NEIGHBOR_DOOR]
+        : [SIDE_SPOT, { ...tilePoint(14, 10), wait: 180 }, SIDE_SPOT],
   },
 };
 
@@ -762,7 +764,7 @@ function bark() {
     p.startled = 45;
     award(POINTS.barkAtFriend, FRIENDS[p.kind].label, p.x + 12, p.y - 10);
     if (++p.barked >= NERVE.friend && !p.fleeing) {
-      scareOff(p, FRIENDS[p.kind].exit);
+      scareOff(p, p.from);
       say('SCARED OFF', p.x + 12, p.y - 22, '#ff5a5a');
     }
   }
@@ -1122,25 +1124,42 @@ function updateSquirrels() {
 }
 
 function spawnBurglar(sneaky = false) {
-  const entry = Math.random() < 0.5 ? DOOR_SPOT : WINDOW_SPOT;
-  const fromSide = !sneaky && Math.random() < 0.5;
-  const path = fromSide ? [SIDE_SPOT, entry] : [GATE_SPOT, mid(), entry];
+  const fromSide = !sneaky && !sideBusy() && Math.random() < 0.5;
+  const path = fromSide ? [SIDE_SPOT, DOOR_SPOT] : [GATE_SPOT, mid(), DOOR_SPOT];
   state.burglar = {
     ...path[0], from: path[0], dir: fromSide ? -1 : 1, frozen: 0, path, step: 1, wait: 0, barked: 0,
     hidden: sneaky ? SNEAK_TICKS : HEARING_TICKS, silent: sneaky, cue: randomGateCue(), avoidHoles: true,
   };
   if (!sneaky) SFX[state.burglar.cue]();
   state.nextBurglar = between(SPAWN.burglar);
-  log('burglar', fromSide ? 'side' : 'gate', entry === DOOR_SPOT ? 'door' : 'window', sneaky);
+  log('burglar', fromSide ? 'side' : 'gate', sneaky);
 }
 
-const usesGate = p => p.path[0] === GATE_SPOT;
-const gateBusy = () =>
-  [...state.people, state.burglar].some(p => p && usesGate(p) && (p.hidden > 0 || state.tick - p.shownAt < GATE_GAP_TICKS));
+const recentlyAt = (p, spot) => p && p.from === spot && (p.hidden > 0 || state.tick - p.shownAt < GATE_GAP_TICKS);
+const sideBusy = () => [...state.people, state.burglar].some(p => recentlyAt(p, SIDE_SPOT));
+const gateBusy = () => [...state.people, state.burglar].some(p => recentlyAt(p, GATE_SPOT));
 
 function arrive(p) {
   p.shownAt = state.tick;
   if (p.kind === 'delivery' && !state.burglar && Math.random() < SNEAK_CHANCE) spawnBurglar(true);
+}
+
+const ENTRIES = [DOOR_SPOT, WINDOW_SPOT];
+const onLastLeg = b => b.step === b.path.length - 1;
+const isGuarded = (entry, d) =>
+  d.mode !== 'nap' && dist(d.x + 16, d.y + 20, entry.x + PERSON_FEET.x, entry.y + PERSON_FEET.y) < GUARD.radius;
+
+function chooseEntry(b, d) {
+  const reachable = ENTRIES.map(entry => ({ entry, route: routeTo(b, entry) })).filter(o => o.route);
+  if (!reachable.length) {
+    b.blocked = true;
+    return;
+  }
+  const open = reachable.filter(o => !isGuarded(o.entry, d));
+  const { entry } = (open.length ? open : reachable).reduce((a, o) => (o.route.length < a.route.length ? o : a));
+  if (entry === b.path.at(-1)) return;
+  b.path[b.path.length - 1] = entry;
+  b.route = null;
 }
 
 function guardCheck(b, d) {
@@ -1151,14 +1170,7 @@ function guardCheck(b, d) {
     b.step++;
     b.route = null;
   }
-  const target = b.path.at(-1);
-  const guarded = dist(d.x + 16, d.y + 20, target.x + PERSON_FEET.x, target.y + PERSON_FEET.y) < GUARD.radius;
-  if (guarded && !b.switched) {
-    b.switched = true;
-    b.path[b.path.length - 1] = target === DOOR_SPOT ? WINDOW_SPOT : DOOR_SPOT;
-    b.route = null;
-    return;
-  }
+  const guarded = isGuarded(b.path.at(-1), d);
   const near = dist(b.x + PERSON_FEET.x, b.y + PERSON_FEET.y, d.x + 16, d.y + 20) < AVOID_RADIUS + 8;
   b.stalled = guarded && near ? (b.stalled ?? 0) + 1 : 0;
   if (b.stalled < GUARD.patience) return;
@@ -1186,6 +1198,10 @@ function updateBurglar() {
     return;
   }
 
+  if (!b.fleeing && onLastLeg(b) && (state.tick % GUARD.rethinkTicks === 0 || !b.choseEntry)) {
+    b.choseEntry = true;
+    chooseEntry(b, d);
+  }
   if (b.slip > 0) b.slip--;
   b.avoidDog = d.mode !== 'nap' && !(b.slip > 0);
   if (!b.fleeing && b.avoidDog) guardCheck(b, d);
@@ -1194,6 +1210,7 @@ function updateBurglar() {
     b.frozen--;
   } else if (followPath(b, SPEED.burglar * (b.fleeing ? FLEE_SPEEDUP : 1))) {
     if (!b.fleeing) {
+      log('robbed', b.path.at(-1) === DOOR_SPOT ? 'door' : 'window');
       award(POINTS.robbed, 'ROBBED', b.x + 12, b.y - 10);
       banner('BURGLAR GOT IN!');
       SFX.bad();
@@ -1207,8 +1224,16 @@ function updateBurglar() {
   } else if (state.tick - b.anchor.t > GUARD.stuckTicks) {
     b.slip = GUARD.slipTicks;
     b.anchor = null;
+    if (!onLastLeg(b)) {
+      b.step++;
+      b.route = null;
+    }
   }
 
+  if (b.blocked && onLastLeg(b)) {
+    b.blocked = false;
+    chooseEntry(b, d);
+  }
   if (b.blocked) {
     b.blocked = false;
     award(POINTS.burglarBlocked, 'NO WAY IN', b.x + 12, b.y - 10);
@@ -1242,15 +1267,14 @@ function spawnFriend() {
   });
   if (!kinds.length) return;
   const kind = kinds[Math.floor(Math.random() * kinds.length)];
-  const { path: makePath, cue: fixedCue } = FRIENDS[kind];
-  const cue = fixedCue ?? randomGateCue();
-  const path = makePath();
+  const path = FRIENDS[kind].path();
+  const cue = path[0] === NEIGHBOR_DOOR ? 'creak' : randomGateCue();
   state.people.push({
-    kind, ...path[0], dir: 1, path, step: 1, wait: 0, startled: 0, barked: 0,
+    kind, ...path[0], from: path[0], dir: path[0] === SIDE_SPOT ? -1 : 1, path, step: 1, wait: 0, startled: 0, barked: 0,
     hidden: HEARING_TICKS, cue, hasBox: kind === 'delivery', avoidDog: true,
   });
   SFX[cue]();
-  log('friend', kind);
+  log('friend', kind, path[0] === SIDE_SPOT ? 'side' : path[0] === GATE_SPOT ? 'gate' : 'house');
 }
 
 function dropPackage(p) {
@@ -1284,13 +1308,13 @@ function updatePeople() {
       award(POINTS.poopOnFriend, 'STEPPED IN IT', p.x + 12, p.y - 10);
       say('EWW', p.x + 12, p.y - 20);
       SFX.bad();
-      scareOff(p, FRIENDS[p.kind].exit);
+      scareOff(p, p.from);
     }
 
     const d = state.dog;
     if (!p.touched && d.mode === 'walk' && overlap(dogBox(d), personBox(p))) {
       p.touched = true;
-      scareOff(p, FRIENDS[p.kind].exit);
+      scareOff(p, p.from);
       award(POINTS.jumpOnFriend, 'JUMPED ON', p.x + 12, p.y - 10);
       SFX.bad();
     }
