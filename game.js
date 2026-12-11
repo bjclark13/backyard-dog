@@ -1819,7 +1819,7 @@ function house(g, x, y, c, r) {
   px(g, x, y, 16, 2, '#5a2a1a');
 }
 
-const NEIGHBOR_SIDING = ['#f2cf4a', '#d4ae2c'];
+const NEIGHBOR_SIDING = ['#f4e4a8', '#dccb88'];
 const BIG_TREE = { x: 40, y: 128, trunkY: 140 };
 
 const isLeftHalf = (c, r) => MAP[r][c - 1] !== MAP[r][c];
