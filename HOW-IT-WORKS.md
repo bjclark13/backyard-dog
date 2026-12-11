@@ -140,6 +140,7 @@ Modes also decide what touching means. Running into a friend while in `walk` mod
 | Time | What changes |
 |---|---|
 | 8pm–6am | squirrels stop spawning, burglars come 3× as often |
+| midnight | the day counter goes up, and if `tidyToday` is still true, you get the tidy-yard bonus |
 | `FRIENDS[kind].hours` | delivery 8am–9pm, visitors 9am–11pm, neighbor 7am–10pm. Guests overlap with night so a noise after dark is still a gamble |
 | dusk/dawn | `darkness()` fades a navy layer over the yard, and the neighbor's windows glow |
 
@@ -171,14 +172,38 @@ Two numbers make this a real choice rather than a free win. If about 1 in 3 nois
 
 The neighbor's door always goes `*creak*`, because that noise can only be the neighbor. Barking it away still costs −150.
 
-## 10. People: following a path
+**One at a time at the gate.** `gateBusy()` is true while anyone is still unseen at the gate, and for 2 seconds after they step in (`GATE_GAP_TICKS`). Nobody new starts at the gate while it's busy, so two noises never overlap. Friends also stay away while a burglar is around.
 
-The burglar and all friendly people use `followPath()`. A path is a list of waypoints, and each one can carry extra instructions:
+**The one exception is a sneaky burglar.** When the delivery driver steps in, there's a 50% chance (`SNEAK_CHANCE`) that a burglar slips in right behind them. That burglar is `silent`: no noise, no `?` and no chance to bark them away unseen. You only find out when "SNEAKY BURGLAR!" appears. It never works the other way, so a friend never tails a burglar.
+
+## 10. How people move
+
+The burglar and all friendly people move in three layers, from big plan to small step.
+
+**1. The plan: waypoints.** Each person has a path, a short list of places to visit. Some waypoints carry extra instructions:
 
 ```js
 path: () => [GATE_SPOT, mid(), { ...DOOR_SPOT, wait: 60, drop: true }, mid(), GATE_SPOT]
 //            enter     wander   stop 1s at the door, leave a package     wander   leave
 ```
+
+`mid()` picks a random grass tile, so nobody ever plans to stand in the garden.
+
+**2. The route: breadth-first search.** A straight line from the gate to the door would go right through the tomatoes. So when someone heads for a waypoint, `routeTo()` finds a route over the tile grid that only uses tiles in `PEOPLE_WALK_ON` (grass, holes, gate, doors, the neighbor's yard):
+
+```
+  start: put the starting tile in a queue
+  repeat: take the oldest tile from the queue,
+          add each walkable neighbor (up/down/left/right) we haven't seen,
+          and remember which tile we came from
+  until we reach the goal, then follow "came from" backwards
+```
+
+Breadth-first search (BFS) explores in rings outward from the start, like a ripple. That's why the first route it finds is a shortest one. The result is a list of tile centers to walk through, kept in `p.route`.
+
+**3. The step: steering.** Each tick, `walk()` heads toward the next tile on the route. Friends also get pushed away from the dog (`steerAroundDog()`). The push gets stronger the closer the dog is, within `AVOID_RADIUS`, and it's added to the direction they want to go. Adding the two together is what makes them curve around you instead of stopping. Burglars don't dodge, so they stay catchable.
+
+Finally, a step is only taken if the feet would land on a walkable tile (`personCanStand()`), checking X and Y separately like the dog's walls. That last check is a safety net, so even a strong push away from the dog can't shove anyone into the beds.
 
 **Scaring someone off** replaces the path with a single waypoint, their exit, and makes them run 2.5× faster (`scareOff()`). Each person counts the barks aimed at them (`barked`). Friends run off at 2 barks and burglars at 3 (`NERVE`).
 
@@ -218,6 +243,7 @@ All the values are in `POINTS` at the top of `game.js`:
 | Get pets from a burglar | −100 |
 | Napping | +1 / 2 sec |
 | Stay quiet, every 10s without a bark | +10, +20, ... up to +50 |
+| Tidy yard: a whole day with no trampling or digging | +500 at midnight |
 | Squirrel eats a plant | −5 |
 | Trample plants / tomatoes | −10 / −20 |
 | Dig a hole / dig the garden | −15 / −25 |

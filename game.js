@@ -38,6 +38,7 @@ const POINTS = {
   nuisanceBark: -10,
   barkAtFriend: -50,
   jumpOnFriend: -100,
+  tidyDay: 500,
   pets: 50,
   petsFromBurglar: -100,
   scareOffBurglar: 100,
@@ -355,6 +356,7 @@ function reset() {
     banner: null,
     haloEarned: false,
     legendEarned: false,
+    tidyToday: true,
     nextSquirrel: 180,
     nextBurglar: 1200,
     nextFriend: 480,
@@ -720,6 +722,7 @@ function finishAction() {
   if (d.mode === 'beg') askForPets();
 
   if (d.mode === 'dig') {
+    state.tidyToday = false;
     const t = tileAt(fx, fy);
     if (t === '.') {
       damage(fx, fy, 'h');
@@ -740,6 +743,7 @@ function trample() {
   const d = state.dog;
   const { x: fx, y: fy } = dogFeet(d);
   if (!isGarden(tileAt(fx, fy)) && tileAt(fx, fy) !== 's') return;
+  state.tidyToday = false;
   const tomato = MAP[Math.floor(fy / TILE)][Math.floor(fx / TILE)] === 'M';
   damage(fx, fy, 'x');
   if (tomato) award(POINTS.trampleTomato, 'TOMATOES', fx, d.y - 10);
@@ -986,6 +990,12 @@ function updateClock() {
   if (state.minutes >= 24 * 60) {
     state.minutes -= 24 * 60;
     state.day++;
+    if (state.tidyToday) {
+      award(POINTS.tidyDay, 'TIDY YARD', state.dog.x + 16, state.dog.y - 10);
+      banner('TIDY YARD! A WHOLE DAY', 180);
+      SFX.great();
+    }
+    state.tidyToday = true;
   }
 }
 
