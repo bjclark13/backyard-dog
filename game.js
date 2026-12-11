@@ -117,7 +117,7 @@ const HEARING_RANGE = 120;
 
 // Neighbor side: N their house, O their door, q their yard, V fence between yards.
 // Our side: F fence, G gate, T tree, P plants, L lettuce, M tomatoes, H house, W window, D back door, K deck, R grill, . grass
-const MAP = [
+const GARDEN_MAP = [
   'NFFFF' + 'FFFFFFFGGFFFFFFF',
   'NqqqV' + 'T..............T',
   'NqqqV' + '................',
@@ -131,6 +131,21 @@ const MAP = [
   'NqqqV' + '.......KKKKKKKKK',
   'NFFFF' + 'HHWWHHHDDHHHHHHH',
 ];
+const TOUCH_GARDEN_MAP = [
+  'NFFFF' + 'FFFFFFFGGFFFFFFF',
+  'NqqqV' + 'T..............T',
+  'NqqqV' + '................',
+  'NqqqV' + '.LL...........P.',
+  'NqqqV' + '.LL...........P.',
+  'OqqqV' + '.LL....MM.....P.',
+  'OqqqV' + '.LL....MM.....P.',
+  'NqqqV' + '..............P.',
+  'NqqqV' + '..............P.',
+  'NqqqV' + '.......KKKKKKKRK',
+  'NqqqV' + '.......KKKKKKKKK',
+  'NFFFF' + 'HHWWHHHDDHHHHHHH',
+];
+const MAP = document.documentElement.classList.contains?.('touch') ? TOUCH_GARDEN_MAP : GARDEN_MAP;
 const SOLID = 'FGHDWTNOqVR';
 
 const TREES = [{ x: YARD_X + 8, y: 22 }, { x: W - 8, y: 22 }];

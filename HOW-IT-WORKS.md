@@ -88,6 +88,7 @@ To change how the dog looks, edit the letters. If your dog has a gray muzzle, pu
 
 The map is a 21×12 grid of 16-pixel tiles. Each letter has a drawing function in `TILE_ART` built from rectangles and pixel circles (`blob`).
 
+- **A smaller garden on phones.** Steering with a thumb is less precise than with arrow keys, so phones get `TOUCH_GARDEN_MAP`: the same yard with 16 plant tiles instead of 36. `MAP` picks one at load time from the `touch` class that `index.html` sets before `game.js` runs. The phone map only turns plant tiles into grass and never moves anything. Every route, spawn point, and wander point that works on grass still works, so nothing else had to change.
 - **Pre-rendering.** The yard is painted once onto a hidden canvas (`bg`) and copied each frame. It's only repainted when `state.bgDirty` is true.
 - **Solid tiles.** `SOLID = 'FGHDTNOqV'` lists the tiles the dog can't enter. The neighbor's yard (`q`) is solid, which keeps the dog on our side of the fence.
 - **The map can change.** Trampling or a hungry squirrel turns `M` into `x` (torn-up dirt), and digging turns `.` into `h` (a hole).
