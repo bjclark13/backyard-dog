@@ -31,6 +31,8 @@ const SPEED = {
   catSneak: 0.35,
   catFlee: 1.8,
   neighbor: 0.4,
+  santa: 0.5,
+  batman: 0.8,
 };
 
 const POINTS = {
@@ -159,7 +161,7 @@ const PALETTE = {
   k: '#121218', g: '#3a3a48', w: '#f2f2f2', p: '#ff7fa0', e: '#f0dcb0', n: '#000000',
   b: '#8a5a2b', t: '#c99a6b', s: '#f0c090', y: '#e0c050', j: '#2a3a7a', h: '#ffe14d',
   u: '#6b4a2b', c: '#c8945a', d: '#3a2816', r: '#8a3a1a', v: '#2aa198', f: '#ff8fc8',
-  l: '#3f9a40', o: '#a8c8e8', a: '#b0b0b8',
+  l: '#3f9a40', o: '#a8c8e8', a: '#b0b0b8', R: '#d42a2a',
 };
 
 const DOG_BODY = [
@@ -338,6 +340,42 @@ const ART = {
     '..ddd..ddd..',
     '............',
   ],
+  santa: [
+    '....RRRR..w.',
+    '...RRRRRRRw.',
+    '..wwwwwwww..',
+    '..wskssksw..',
+    '..wssssssw..',
+    '..wwwwwwww..',
+    '..RwwwwwwR..',
+    '.RRRwwwwRRR.',
+    'kRRRRRRRRRRk',
+    '.RRRRRRRRRR.',
+    '..kkkhhkkk..',
+    '..RRRRRRRR..',
+    '..wwwwwwww..',
+    '...RR..RR...',
+    '...RR..RR...',
+    '..kkk..kkk..',
+  ],
+  batman: [
+    '..k......k..',
+    '..kk....kk..',
+    '..kkkkkkkk..',
+    '..kkwkkwkk..',
+    '..kksssskk..',
+    '...kssssk...',
+    '.kkaaaaaakk.',
+    'kkaaaaaaaakk',
+    'kkkaakkaakkk',
+    'kk.aaaaaa.kk',
+    'kk.hhhhhh.kk',
+    'kk.aaaaaa.kk',
+    'kk.aa..aa.kk',
+    'k..aa..aa..k',
+    '...kk..kk...',
+    '..kkk..kkk..',
+  ],
   halo: ['.hhhhhh.', 'h......h', '.hhhhhh.'],
   poop: ['..u...', '.uuu..', '.uddu.', 'uuuuuu', 'dddddd'],
   burger: ['.cccc.', 'cccccc', 'llllll', 'dddddd', '.cccc.'],
@@ -394,6 +432,20 @@ const FRIENDS = {
       state.burglar || sideBusy() || Math.random() < 0.5
         ? [NEIGHBOR_DOOR, { x: 22, y: 70 }, { x: 36, y: 24, wait: 150 }, { x: 30, y: 76, wait: 120 }, NEIGHBOR_DOOR]
         : [SIDE_SPOT, { ...tilePoint(14, 10), wait: 180 }, SIDE_SPOT],
+  },
+  santa: {
+    label: 'SANTA',
+    hours: [0, 6],
+    exit: GATE_SPOT,
+    speed: SPEED.santa,
+    path: () => [GATE_SPOT, mid(), { ...DOOR_SPOT, wait: 90, drop: true }, mid(), GATE_SPOT],
+  },
+  batman: {
+    label: 'BATMAN',
+    hours: [0, 6],
+    exit: SIDE_SPOT,
+    speed: SPEED.batman,
+    path: () => [SIDE_SPOT, { ...mid(), wait: 150 }, { ...mid(), wait: 150 }, SIDE_SPOT],
   },
 };
 
@@ -1497,7 +1549,8 @@ function spawnFriend() {
   const kinds = Object.keys(FRIENDS).filter(k => {
     const [open, close] = FRIENDS[k].hours;
     const gateClear = FRIENDS[k].exit !== GATE_SPOT || (!gateBusy() && !state.burglar);
-    return h >= open && h < close && gateClear && !state.people.some(p => p.kind === k);
+    const sideClear = FRIENDS[k].exit !== SIDE_SPOT || (!sideBusy() && !state.burglar);
+    return h >= open && h < close && gateClear && sideClear && !state.people.some(p => p.kind === k);
   });
   if (!kinds.length) return;
   const kind = kinds[Math.floor(Math.random() * kinds.length)];
@@ -1505,7 +1558,7 @@ function spawnFriend() {
   const cue = path[0] === NEIGHBOR_DOOR || path[0] === DOOR_SPOT ? 'creak' : randomGateCue();
   state.people.push({
     kind, ...path[0], from: path[0], dir: path[0] === SIDE_SPOT ? -1 : 1, path, step: 1, wait: 0, startled: 0, barked: 0,
-    hidden: HEARING_TICKS, cue, hasBox: kind === 'delivery', avoidDog: true,
+    hidden: HEARING_TICKS, cue, hasBox: kind === 'delivery' || kind === 'santa', avoidDog: true,
   });
   SFX[cue]();
 }
@@ -1513,7 +1566,7 @@ function spawnFriend() {
 function dropPackage(p) {
   if (!p.hasBox) return;
   p.hasBox = false;
-  state.packages.push({ x: p.x + 6, y: p.y + 26, t: 900 });
+  state.packages.push({ x: p.x + 6, y: p.y + 26, t: 900, gift: p.kind === 'santa' });
 }
 
 function updatePeople() {
@@ -2091,9 +2144,11 @@ function drawPoop(m) {
 }
 
 function drawPackage(p) {
-  px(ctx, p.x, p.y, 12, 9, '#8a5a2b');
-  px(ctx, p.x + 1, p.y + 1, 10, 7, '#c8945a');
-  px(ctx, p.x + 5, p.y + 1, 2, 7, '#e8d8b0');
+  const [edge, body, ribbon] = p.gift ? ['#7a1414', '#d42a2a', '#ffe14d'] : ['#8a5a2b', '#c8945a', '#e8d8b0'];
+  px(ctx, p.x, p.y, 12, 9, edge);
+  px(ctx, p.x + 1, p.y + 1, 10, 7, body);
+  px(ctx, p.x + 5, p.y + 1, 2, 7, ribbon);
+  if (p.gift) px(ctx, p.x + 1, p.y + 4, 10, 1, ribbon);
 }
 
 

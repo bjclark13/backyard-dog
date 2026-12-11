@@ -146,7 +146,7 @@ Modes also decide what touching means. Running into a friend while in `walk` mod
 | 7am, 6pm | the food bowl fills (`MEALS`) |
 | 12–2pm, 5–7pm | a burger sits on the grill (`COOKOUTS`) |
 | midnight | the day counter goes up, and if `tidyToday` is still true, you get the tidy-yard bonus |
-| `FRIENDS[kind].hours` | delivery 8am–9pm, visitors 9am–11pm, neighbor 7am–10pm. Guests overlap with night so a noise after dark is still a gamble |
+| `FRIENDS[kind].hours` | delivery 8am–9pm, visitors 9am–11pm, neighbor 7am–10pm, Santa and Batman midnight–6am. Guests overlap with night so a noise after dark is still a gamble |
 | dusk/dawn | `darkness()` fades a navy layer over the yard, and the neighbor's windows glow |
 
 The night layer is one semi-transparent rectangle drawn over everything in the yard. It's the cheapest lighting trick there is.
@@ -176,6 +176,8 @@ New people start with `hidden = HEARING_TICKS` (3 seconds). While hidden:
 Two numbers make this a real choice rather than a free win. If about 1 in 3 noises is a burglar, barking at every noise averages `(400 − 2 × 150) / 3 ≈ +33`. That's barely worth it after bark meter costs, so whether to bark is a real decision. If friends only cost −50, you'd bark at every noise. Tune `scaredOffUnseenFriend` to make the gamble riskier or safer.
 
 The neighbor's house door always goes `*creak*`, because that noise can only be the neighbor. Barking it away still costs −150. But half the time the neighbor comes around the side of our house instead, waits by our back door, and leaves the same way. From the side they make the same random noises a burglar does, so a noise at the side is a gamble too.
+
+After midnight the late-night regulars take over. **Santa** comes through the gate, leaves a present at the back door (a package with `gift: true`, drawn red with a gold ribbon), and leaves the same way. **Batman** drops in at the side, prowls two spots in the yard, and slips back out. Both are friends with ordinary friend rules, so barking a noise away at 3am can still cost you. Batman only comes when the side is clear (`sideClear`), the same way gate visitors wait for the gate.
 
 **One at a time at the gate.** `gateBusy()` is true while anyone is still unseen at the gate, and for 2 seconds after they step in (`GATE_GAP_TICKS`). Nobody new starts at the gate while it's busy, so two noises never overlap. Friends also stay away while a burglar is around.
 
