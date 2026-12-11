@@ -25,7 +25,7 @@ const SPEED = {
 };
 
 const POINTS = {
-  squirrel: 100,
+  squirrel: 50,
   burglar: 500,
   scareBurglar: 25,
   nap: 1,

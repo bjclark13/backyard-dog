@@ -270,7 +270,7 @@ All the values are in `POINTS` at the top of `game.js`:
 | Scare a burglar off (3 barks) | +100, plus up to +300 for speed |
 | Burglar steps in poop | +150 |
 | Burglar blocked by holes | +100 |
-| Catch a squirrel | +100 |
+| Catch a squirrel | +50 |
 | Pee with the bladder meter half full or more | +20 |
 | Eat dinner from the food bowl | +50 |
 | Drink from the water bowl | +15 |
