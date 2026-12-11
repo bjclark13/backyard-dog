@@ -244,7 +244,7 @@ Holes cost −15 each and grow back in 30 seconds, so a wall is expensive and te
 
 **Two ways in.** Each burglar picks the back door or the window (`W`, left of the door) when they spawn, and you can't tell which until they move. Sitting in front of the door only covers half of them. That's a classic tower-defense move: more than one lane, so a single choke point isn't enough.
 
-**Poop is a mine.** You can only go when the poop meter (the vertical bar with the poop icon) is at least 40. It fills over 4 minutes on its own, and each meal adds 25, so you get about one mine per meal. At 100 the dog goes wherever it's standing (`UH OH`). `poop()` drops `{x, y, t}` into `state.poops`. People don't steer around poop, so it works best on their route between the gate and the door. `steppedInPoop(p)` checks the person's feet against each poop every tick: a burglar runs off (+150), and a friend goes home to clean their shoe (−100). The same mine works on both, so where you put it is a gamble, like barking at the gate. Each poop dries up after 2 minutes (`POOP.lastsTicks`).
+**Poop is a mine.** You can only go when the `POO` meter is at least 40. It fills over 4 minutes on its own, and each meal adds 25, so you get about one mine per meal. At 100 the dog goes wherever it's standing (`UH OH`). `poop()` drops `{x, y, t}` into `state.poops`. People don't steer around poop, so it works best on their route between the gate and the door. `steppedInPoop(p)` checks the person's feet against each poop every tick: a burglar runs off (+150), and a friend goes home to clean their shoe (−100). The same mine works on both, so where you put it is a gamble, like barking at the gate. Each poop dries up after 2 minutes (`POOP.lastsTicks`).
 
 ## 11. Collision: boxes and tile corners
 
@@ -297,7 +297,7 @@ All the values are in `POINTS` at the top of `game.js`:
 
 **The fast-scare bonus** slides down over time. The burglar records `shownAt` when they step in, and the bonus is `300 × (1 − elapsed / 600 ticks)`. Scaring them off instantly gets the full +300, and after 10 seconds the bonus is 0. This is a **linear falloff**, a common way to reward speed without a hard cutoff.
 
-**The bladder meter** (the vertical bar with the yellow drop) is a second resource meter, one that fills instead of draining. It fills on its own over about 2 minutes, and each drink from the bowl adds 40. That makes the bowl a trade-off: +15 now, but you'll need to go sooner. Peeing (`pee()`) looks at the tile under the dog's feet:
+**The bladder meter** (`PEE`) is a second resource meter, one that fills instead of draining. It fills on its own over about 2 minutes, and each drink from the bowl adds 40. That makes the bowl a trade-off: +15 now, but you'll need to go sooner. Peeing (`pee()`) looks at the tile under the dog's feet:
 
 ```
   grass or thin grass  →  y (yellowed spot)    +20 if the meter was half full or more

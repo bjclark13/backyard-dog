@@ -251,7 +251,6 @@ const ART = {
     '............',
   ],
   halo: ['.hhhhhh.', 'h......h', '.hhhhhh.'],
-  drop: ['..h..', '.hhh.', '.hhh.', 'hhhhh', 'hhhhh', '.hhh.'],
   poop: ['..u...', '.uuu..', '.uddu.', 'uuuuuu', 'dddddd'],
   burger: ['.cccc.', 'cccccc', 'llllll', 'dddddd', '.cccc.'],
   heart: ['.ff.ff.', 'fffffff', 'fffffff', '.fffff.', '..fff..', '...f...'],
@@ -1778,17 +1777,17 @@ function drawHud() {
 
   const d = state.dog;
   drawMeter('BARK', 4, 100, d.barkMeter, '#8fd14f', BARK_METER.warn);
-  drawUpMeter(160, d.bladder, BLADDER.reliefAt, BLADDER.warnAt, ['#8a7a2a', '#ffe14d'], SPR.drop.R);
-  drawUpMeter(188, d.bowels, POOP.readyAt, POOP.warnAt, ['#6b4a2b', '#c8945a'], SPR.poop.R);
+  drawUpMeter('PEE', 152, d.bladder, BLADDER.reliefAt, BLADDER.warnAt, ['#8a7a2a', '#ffe14d']);
+  drawUpMeter('POO', 190, d.bowels, POOP.readyAt, POOP.warnAt, ['#6b4a2b', '#c8945a']);
 }
 
-function drawUpMeter(x, value, readyAt, warnAt, [notReady, ready], icon) {
+function drawUpMeter(label, x, value, readyAt, warnAt, [notReady, ready]) {
   const danger = value >= warnAt;
   const flash = danger && (state.tick >> 3) % 2;
   const fill = Math.round((20 * value) / 100);
   px(ctx, x, 3, 6, 20, '#2a2a2a');
   px(ctx, x, 23 - fill, 6, fill, danger ? (flash ? '#ffffff' : '#ff5a5a') : value >= readyAt ? ready : notReady);
-  sprite(icon, x + 9, 13);
+  text(label, x + 9, 15, danger ? '#ff5a5a' : '#ffffff');
 }
 
 function drawBanner(str) {
