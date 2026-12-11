@@ -80,7 +80,7 @@ const POINTS = {
 };
 
 const BARK_METER = { perBark: 12, atNothing: 6, atFriend: 12, drain: 0.1, warn: 70 };
-const CLOCK = { start: 7 * 60, minutesPerTick: 0.05 };
+const CLOCK = { start: 7 * 60, minutesPerTick: 0.06 };
 const HEARING_TICKS = 180;
 const FAST_SCARE_TICKS = 600;
 const REGROW_TICKS = 1800;

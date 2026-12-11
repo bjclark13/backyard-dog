@@ -136,7 +136,7 @@ Modes also decide what touching means. Running into a friend while in `walk` mod
 
 ## 8. Time passing
 
-`state.minutes` goes up by `CLOCK.minutesPerTick` (0.05) every tick. That's 3 game minutes per real second, so a full day takes 8 real minutes. Lots of rules read the clock through `hour()`:
+`state.minutes` goes up by `CLOCK.minutesPerTick` (0.06) every tick. That's 3.6 game minutes per real second, so a full day takes about 6⅔ real minutes. Spawn timers count real ticks, not game minutes, so a faster clock means shorter nights and more meals and cookouts, but not more burglars per real minute. Lots of rules read the clock through `hour()`:
 
 | Time | What changes |
 |---|---|
