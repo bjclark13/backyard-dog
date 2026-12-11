@@ -227,7 +227,11 @@ Finally, a step is only taken if the feet would land on a walkable tile (`person
 | how often | every 8–15s | every 40–70s |
 | caught / ate | +50 / −5 | +100 / −10 |
 
-**The skunk** has its own small brain (`updateSkunk()`), because it doesn't eat or flee. It comes in from a fence edge at night, wanders slowly, and leaves at dawn or after 40 seconds. Barking within 80px or walking into it sets `dog.stink`, which costs −2 every 2 seconds for 2 minutes and puffs green particles. A napping dog doesn't bother it. Spraying the stink as a timer instead of one big hit is a **damage-over-time** effect: the same −120 feels different spread out, and it keeps reminding you.
+**The skunk** has its own small brain (`updateSkunk()`), because it doesn't eat or flee. It comes in from a fence edge at night, wanders slowly, and leaves at dawn or after 40 seconds. Barking within 80px or walking into it sets `dog.stink`, which costs −2 every 2 seconds for 2 minutes and puffs green particles. Bark from farther away (80–160px, `STINK.shooRadius`) and it just leaves, no spray. A napping dog doesn't bother it. Spraying the stink as a timer instead of one big hit is a **damage-over-time** effect: the same −120 feels different spread out, and it keeps reminding you.
+
+**The cat** is the reverse of a burglar: it comes *out* of our back door and sneaks toward a way out (the gate, the left fence, or the open right edge, `CAT_ESCAPES`). Bark within 80px or bump it and it hisses and runs back to the door (+75). If it reaches its escape first, it's gone (−150). It moves slowly, so about 8 seconds pass between "meow" and gone.
+
+**The kid** is a friend in `FRIENDS` like the others, just with a different path. They come out our back door, then visit 5 random spots in the yard and stand at each for 4 seconds (hopping in place, a tweak in `drawPerson()`), then go back in. Every friend rule applies: pets, jumping on them, barking at them, holes and poop.
 
 The movement rules below apply to both critters:
 
@@ -301,6 +305,7 @@ All the values are in `POINTS` at the top of `game.js`:
 | Scare a burglar off (3 barks) | +100, plus up to +300 for speed |
 | Burglar steps in poop | +150 |
 | Burglar blocked by holes | +100 |
+| Scare the cat back inside | +75 |
 | Catch a rabbit | +100 |
 | Catch a squirrel | +50 |
 | Pee with the bladder meter half full or more | +20 |
@@ -315,6 +320,8 @@ All the values are in `POINTS` at the top of `game.js`:
 | Tidy yard: a whole day with no trampling or digging | +500 at midnight |
 | Squirrel eats a plant / rabbit eats lettuce | −5 / −10 |
 | Spook a skunk | −2 every 2s for 2 min (−120) |
+| Hold it with PEE or POO in the red | −2 every 2s, each |
+| The cat gets away | −150 |
 | Trample plants / tomatoes | −30 / −50 |
 | Wear grass down to mud (6 wear: 1 per walk, 2 per run, 3 per pee) | −5 |
 | Pee kills worn grass (a pee spot or a worn path) | −20 |
@@ -344,7 +351,7 @@ All the values are in `POINTS` at the top of `game.js`:
   deck                           →  no change           −25
 ```
 
-The wear count is the memory. A pee spot sits at 3, so a second pee there reaches 6 and kills it. A spot you've walked across twice sits at 2, so one pee there only yellows it. When a tile grows back halfway, its count drops to 3, and when it grows back fully, the count is cleared. If the meter hits 100, the dog has an accident wherever it's standing: no points, and the same grass rules apply.
+The wear count is the memory. A pee spot sits at 3, so a second pee there reaches 6 and kills it. A spot you've walked across twice sits at 2, so one pee there only yellows it. When a tile grows back halfway, its count drops to 3, and when it grows back fully, the count is cleared. Once the meter is in the red (80+), holding it costs −2 every 2 seconds. If it hits 100, the dog has an accident wherever it's standing: no points, and the same grass rules apply. The `POO` meter works the same way, red at 85.
 
 **Meals and cookouts** are scheduled events. `updateMealsAndCookouts(before)` compares the clock before and after each tick and asks "did we just cross 7:00?" That's an **edge trigger**: it fires once at the moment the time passes the mark, not on every tick while it's 7-something. The food bowl and the burger sit two tiles apart on purpose, so dinner and temptation are side by side. The grill tile `R` is solid, so the dog can't stand on it, but its mouth reaches over the edge. Get within 48px and you'll hear `sniff sniff`, and at 14px the burger is gone.
 

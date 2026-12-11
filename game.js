@@ -27,12 +27,16 @@ const SPEED = {
   burglar: 0.5,
   delivery: 0.7,
   visitor: 0.5,
+  kid: 0.6,
+  catSneak: 0.35,
+  catFlee: 1.8,
   neighbor: 0.4,
 };
 
 const POINTS = {
   squirrel: 50,
   rabbit: 100,
+  catHome: 75,
   burglar: 500,
   scareBurglar: 25,
   nap: 1,
@@ -52,7 +56,9 @@ const POINTS = {
   fastScareBonus: 300,
   squirrelAte: -5,
   rabbitAte: -10,
+  catGotAway: -150,
   stinky: -2,
+  holdingIt: -2,
   savedPlant: 25,
   drink: 15,
   peeRelief: 20,
@@ -92,9 +98,11 @@ const EAT_TICKS = 60;
 const MEALS = [7, 18];
 const COOKOUTS = [[12, 14], [17, 19]];
 const SQUIRREL_MUNCH_TICKS = 90;
-const STINK = { ticks: 7200, every: 120, spookRadius: 80, touchRadius: 30, stays: 2400 };
+const STINK = { ticks: 7200, every: 120, spookRadius: 80, shooRadius: 160, touchRadius: 30, stays: 2400 };
+const HOLDING_EVERY = 120;
+const CAT = { spookRadius: 80, touchRadius: 34, scaredTicks: 120 };
 const QUIET = { ticks: 600, maxStreak: 5 };
-const SPAWN = { squirrel: [480, 900], rabbit: [2400, 4200], skunk: [1800, 3600], burglar: [3000, 4800], nightBurglars: 2, friend: [700, 1300] };
+const SPAWN = { squirrel: [480, 900], rabbit: [2400, 4200], skunk: [1800, 3600], cat: [3600, 7200], burglar: [3000, 4800], nightBurglars: 2, friend: [700, 1300] };
 const GUARD = { radius: 56, patience: 480, stuckTicks: 90, slipTicks: 120, rethinkTicks: 30 };
 const between = ([lo, hi]) => lo + Math.random() * (hi - lo);
 function log(...event) {
@@ -271,6 +279,33 @@ const ART = {
     '...ss..ss...',
     '..kkk..kkk..',
   ],
+  kid: [
+    '............',
+    '............',
+    '............',
+    '............',
+    '............',
+    '....yyyy....',
+    '...yyyyyy...',
+    '...skssks...',
+    '....ssss....',
+    '...pppppp...',
+    '..s.pppp.s..',
+    '....pppp....',
+    '....jjjj....',
+    '....j..j....',
+    '....s..s....',
+    '...kk..kk...',
+  ],
+  cat: [
+    '.......g.g',
+    'g......aaa',
+    'g......ana',
+    '.g.aaaaaaa',
+    '..aaagaaa.',
+    '..aaaaaa..',
+    '..g.g.g.g.',
+  ],
   neighbor: [
     '............',
     '...aaaaaa...',
@@ -328,6 +363,13 @@ const FRIENDS = {
     exit: GATE_SPOT,
     speed: SPEED.visitor,
     path: () => [GATE_SPOT, mid(), DOOR_SPOT],
+  },
+  kid: {
+    label: 'KID',
+    hours: [8, 20],
+    exit: DOOR_SPOT,
+    speed: SPEED.kid,
+    path: () => [DOOR_SPOT, ...[1, 2, 3, 4, 5].map(() => ({ ...mid(), wait: 240 })), DOOR_SPOT],
   },
   neighbor: {
     label: 'NEIGHBOR',
@@ -439,6 +481,8 @@ function reset() {
     nextRabbit: 1800,
     nextSkunk: 600,
     skunk: null,
+    nextCat: 2400,
+    cat: null,
     nextBurglar: 1200,
     nextFriend: 480,
   };
@@ -790,9 +834,20 @@ function bark() {
     }
   }
 
-  if (state.skunk && dist(cx, cy, state.skunk.x, state.skunk.y) < STINK.spookRadius) {
+  const k = state.skunk;
+  const skunkDist = k && !k.leaving ? dist(cx, cy, k.x, k.y) : Infinity;
+  if (skunkDist < STINK.spookRadius) {
     hadTarget = true;
-    spookSkunk(state.skunk);
+    spookSkunk(k);
+  } else if (skunkDist < STINK.shooRadius) {
+    hadTarget = true;
+    k.leaving = true;
+    say('shoo', k.x, k.y - 16);
+  }
+
+  if (state.cat && dist(cx, cy, state.cat.x, state.cat.y) < CAT.spookRadius) {
+    hadTarget = true;
+    spookCat(state.cat);
   }
 
   for (const p of state.people) {
@@ -1020,6 +1075,10 @@ function updateDog() {
     say('GOTTA GO', d.x + 16, d.y - 10, '#ffe14d');
   }
   d.bowels = Math.min(100, d.bowels + POOP.fillPerTick);
+  if (!busy(d) && state.tick % HOLDING_EVERY === 0) {
+    if (d.bladder >= BLADDER.warnAt) award(POINTS.holdingIt, 'HOLDING IT', d.x + 16, d.y - 10);
+    if (d.bowels >= POOP.warnAt) award(POINTS.holdingIt, 'HOLDING IT', d.x + 16, d.y - 18);
+  }
   if (d.bowels >= 100 && !busy(d)) {
     d.mode = 'poop';
     d.timer = POOP.ticks;
@@ -1230,6 +1289,48 @@ function updateStink(d) {
   }
 }
 
+const CAT_ESCAPES = [{ x: GATE_X, y: 10 }, { x: YARD_X + 4, y: 4 * TILE + 8 }, { x: W - 6, y: 3 * TILE + 8 }];
+const CAT_DOOR = { x: DOOR_SPOT.x + PERSON_FEET.x, y: DOOR_SPOT.y + 22 };
+
+function spawnCat() {
+  const escape = CAT_ESCAPES[Math.floor(Math.random() * CAT_ESCAPES.length)];
+  state.cat = { ...CAT_DOOR, dir: 1, life: 0, scared: 0, escape };
+  say('meow', CAT_DOOR.x, CAT_DOOR.y - 20, '#d0d0d8');
+  log('cat');
+}
+
+function spookCat(cat) {
+  if (cat.scared === 0) say('HISS', cat.x, cat.y - 16, '#d0d0d8');
+  cat.scared = CAT.scaredTicks;
+}
+
+function updateCat() {
+  const cat = state.cat;
+  if (!cat) return;
+  const d = state.dog;
+  cat.life++;
+  if (d.mode === 'walk' && dist(d.x + 16, d.y + 16, cat.x, cat.y) < CAT.touchRadius) spookCat(cat);
+  if (cat.scared > 0) {
+    cat.scared--;
+    moveToward(cat, CAT_DOOR.x, CAT_DOOR.y, SPEED.catFlee);
+    if (dist(cat.x, cat.y, CAT_DOOR.x, CAT_DOOR.y) < 3) {
+      award(POINTS.catHome, 'BACK INSIDE', cat.x, cat.y - 16);
+      SFX.good();
+      log('cat', 'home');
+      state.cat = null;
+    }
+    return;
+  }
+  moveToward(cat, cat.escape.x, cat.escape.y, SPEED.catSneak);
+  if (dist(cat.x, cat.y, cat.escape.x, cat.escape.y) < 3) {
+    award(POINTS.catGotAway, 'CAT GOT AWAY', cat.x, cat.y + 10);
+    banner('THE CAT GOT AWAY!');
+    SFX.bad();
+    log('cat', 'away');
+    state.cat = null;
+  }
+}
+
 function spawnBurglar(sneaky = false) {
   const fromSide = !sneaky && !sideBusy() && Math.random() < 0.5;
   const path = fromSide ? [SIDE_SPOT, DOOR_SPOT] : [GATE_SPOT, mid(), DOOR_SPOT];
@@ -1375,13 +1476,13 @@ function spawnFriend() {
   if (!kinds.length) return;
   const kind = kinds[Math.floor(Math.random() * kinds.length)];
   const path = FRIENDS[kind].path();
-  const cue = path[0] === NEIGHBOR_DOOR ? 'creak' : randomGateCue();
+  const cue = path[0] === NEIGHBOR_DOOR || path[0] === DOOR_SPOT ? 'creak' : randomGateCue();
   state.people.push({
     kind, ...path[0], from: path[0], dir: path[0] === SIDE_SPOT ? -1 : 1, path, step: 1, wait: 0, startled: 0, barked: 0,
     hidden: HEARING_TICKS, cue, hasBox: kind === 'delivery', avoidDog: true,
   });
   SFX[cue]();
-  log('friend', kind, path[0] === SIDE_SPOT ? 'side' : path[0] === GATE_SPOT ? 'gate' : 'house');
+  log('friend', kind, path[0] === SIDE_SPOT ? 'side' : path[0] === GATE_SPOT ? 'gate' : path[0] === DOOR_SPOT ? 'our door' : 'their door');
 }
 
 function dropPackage(p) {
@@ -1473,6 +1574,10 @@ function updateSpawns() {
     if (critterOut('rabbit') && count('rabbit') < CRITTERS.rabbit.max) spawnCritter('rabbit');
     state.nextRabbit = between(SPAWN.rabbit);
   }
+  if (!state.cat && --state.nextCat <= 0) {
+    spawnCat();
+    state.nextCat = between(SPAWN.cat);
+  }
   if (!state.skunk && --state.nextSkunk <= 0) {
     if (night) spawnSkunk();
     state.nextSkunk = between(SPAWN.skunk);
@@ -1525,6 +1630,7 @@ function update() {
   updateDog();
   updateSquirrels();
   updateSkunk();
+  updateCat();
   updateBurglar();
   updatePeople();
   updateRegrow();
@@ -1868,6 +1974,12 @@ function drawSquirrel(s) {
   sprite(SPR[s.kind][s.dir > 0 ? 'R' : 'L'], s.x - 8, s.y - 8 + hop);
 }
 
+function drawCat(cat) {
+  const step = cat.life % 16 < 8 ? 0 : -1;
+  shadow(cat.x - 8, cat.y + 5, 16);
+  sprite(SPR.cat[cat.dir > 0 ? 'R' : 'L'], cat.x - 10, cat.y - 8 + step);
+}
+
 function drawSkunk(k) {
   const waddle = k.life % 20 < 10 ? 0 : -1;
   shadow(k.x - 10, k.y + 6, 20);
@@ -1876,7 +1988,8 @@ function drawSkunk(k) {
 
 function drawPerson(p, name, mark) {
   const still = p.wait > 0 || p.frozen > 0;
-  const bob = still ? 0 : 2 * ((state.tick >> 3) % 2);
+  const hop = p.kind === 'kid' ? 3 * ((state.tick >> 4) % 2) : 0;
+  const bob = still ? hop : 2 * ((state.tick >> 3) % 2);
   shadow(p.x + 4, p.y + 30, 16);
   sprite(SPR[name][p.dir > 0 ? 'R' : 'L'], p.x, p.y - bob);
   if (mark) text(mark, p.x + 6, p.y - 12, '#ffe14d');
@@ -2043,6 +2156,7 @@ function draw() {
     { y: state.dog.y + 24, draw: drawDog },
     ...state.squirrels.map(s => ({ y: s.y + 8, draw: () => drawSquirrel(s) })),
     ...(state.skunk ? [{ y: state.skunk.y + 8, draw: () => drawSkunk(state.skunk) }] : []),
+    ...(state.cat ? [{ y: state.cat.y + 8, draw: () => drawCat(state.cat) }] : []),
     ...seen.map(p => ({ y: p.y + 32, draw: () => drawFriend(p) })),
     ...(b && !b.hidden ? [{ y: b.y + 32, draw: () => drawPerson(b, 'burglar', b.frozen > 0 ? '!!' : '') }] : []),
   ];
