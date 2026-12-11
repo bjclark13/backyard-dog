@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Backyard Dog</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+<style>
+  body {
+    margin: 0;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 16px;
+    padding: 24px 12px;
+    box-sizing: border-box;
+    background: #1d2b1a;
+    color: #e8f0d8;
+    font: 10px/1.8 "Press Start 2P", monospace;
+  }
+  h1 { margin: 0; font-size: 20px; color: #ffe14d; text-shadow: 3px 3px 0 #000; }
+  canvas {
+    width: min(96vw, 768px);
+    image-rendering: pixelated;
+    border: 6px solid #0c120a;
+    box-shadow: 0 0 0 4px #6b4423, 0 12px 30px #000a;
+  }
+  .help {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 4px 24px;
+    max-width: 768px;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  kbd { color: #ffe14d; }
+</style>
+</head>
+<body>
+  <h1>Backyard Dog</h1>
+  <canvas id="game"></canvas>
+  <ul class="help">
+    <li><kbd>Arrows</kbd> walk</li>
+    <li><kbd>Shift</kbd> + arrows chase</li>
+    <li><kbd>B</kbd> bark</li>
+    <li><kbd>S</kbd> sniff</li>
+    <li><kbd>N</kbd> nap</li>
+    <li><kbd>D</kbd> dig (bad dog!)</li>
+    <li><kbd>P</kbd> pause</li>
+    <li><kbd>R</kbd> restart</li>
+  </ul>
+  <script src="game.js"></script>
+</body>
+</html>
