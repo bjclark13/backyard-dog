@@ -137,7 +137,7 @@ Modes also decide what touching means. Running into a friend while in `walk` mod
 
 ## 8. Time passing
 
-`state.minutes` goes up by `CLOCK.minutesPerTick` (0.06) every tick. That's 3.6 game minutes per real second, so a full day takes about 6⅔ real minutes. Spawn timers count real ticks, not game minutes, so a faster clock means shorter nights and more meals and cookouts, but not more burglars per real minute. Lots of rules read the clock through `hour()`:
+`state.minutes` goes up by `CLOCK.minutesPerTick` (0.06) every tick. That's 3.6 game minutes per real second, so a full day takes about 6⅔ real minutes. The game starts at your real time of day (`realMinutes()`), so playing at night starts you at night. Spawn timers count real ticks, not game minutes, so a faster clock means shorter nights and more meals and cookouts, but not more burglars per real minute. Lots of rules read the clock through `hour()`:
 
 | Time | What changes |
 |---|---|
@@ -146,7 +146,7 @@ Modes also decide what touching means. Running into a friend while in `walk` mod
 | 7am, 6pm | the food bowl fills (`MEALS`) |
 | 12–2pm, 5–7pm | a burger sits on the grill (`COOKOUTS`) |
 | midnight | the day counter goes up, and if `tidyToday` is still true, you get the tidy-yard bonus |
-| `FRIENDS[kind].hours` | delivery 8am–9pm, visitors 9am–11pm, neighbor 7am–10pm, Santa and Batman midnight–6am. Guests overlap with night so a noise after dark is still a gamble |
+| `FRIENDS[kind].hours` | delivery 8am–9pm, visitors 9am–11pm, neighbor 7am–10pm, Santa and Batman midnight–6am, when visits come twice as often (`CLOCK.lateNightVisitsFaster`). Guests overlap with night so a noise after dark is still a gamble |
 | dusk/dawn | `darkness()` fades a navy layer over the yard, and the neighbor's windows glow |
 
 The night layer is one semi-transparent rectangle drawn over everything in the yard. It's the cheapest lighting trick there is.
@@ -318,7 +318,7 @@ All the values are in `POINTS` at the top of `game.js`:
 | Drink from the water bowl | +15 |
 | Scare a squirrel off a plant it's eating | +25 |
 | Bark at a burglar | +25 |
-| Get pets from a friend (once each; the kid every 15s, `PET_AGAIN_TICKS`) | +50 |
+| Get pets from a friend (once each; the kid every 5s, `PET_AGAIN_TICKS`) | +50 |
 | Get pets from a burglar | −100 |
 | Napping | +1 / sec |
 | Stay quiet, every 10s without a bark | +5, +10, ... up to +25 |

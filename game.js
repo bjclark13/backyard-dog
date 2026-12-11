@@ -84,7 +84,8 @@ const POINTS = {
 };
 
 const BARK_METER = { perBark: 12, atNothing: 6, atFriend: 12, drain: 0.1, warn: 70 };
-const CLOCK = { start: 7 * 60, minutesPerTick: 0.06 };
+const CLOCK = { minutesPerTick: 0.06, lateNightVisitsFaster: 2 };
+const realMinutes = () => new Date().getHours() * 60 + new Date().getMinutes();
 const HEARING_TICKS = 180;
 const FAST_SCARE_TICKS = 600;
 const REGROW_TICKS = 1800;
@@ -518,7 +519,7 @@ function reset() {
     score: 0,
     tick: 0,
     day: 1,
-    minutes: CLOCK.start,
+    minutes: realMinutes(),
     tiles: MAP.map(row => [...row]),
     bgDirty: true,
     dog: {
@@ -995,7 +996,7 @@ function toggleNap() {
   d.napTicks = 0;
 }
 
-const PET_AGAIN_TICKS = { kid: 900 };
+const PET_AGAIN_TICKS = { kid: 300 };
 const PETS_FROM = { santa: [1000, 'HO HO HO'] };
 
 function askForPets() {
@@ -1738,7 +1739,7 @@ function updateSpawns() {
   }
   if (--state.nextFriend <= 0) {
     if (state.people.length < 2) spawnFriend();
-    state.nextFriend = between(SPAWN.friend);
+    state.nextFriend = Math.round(between(SPAWN.friend) / (hour() < 6 ? CLOCK.lateNightVisitsFaster : 1));
   }
 }
 

@@ -102,7 +102,8 @@
   .touch body {
     --btn: clamp(38px, 11.5dvh, 60px);
     --pad: calc(var(--btn) * 2.2);
-    --side: calc(var(--pad) + 14px);
+    --sys: calc(var(--btn) * 0.62);
+    --side: max(calc(var(--pad) + 14px), calc(var(--sys) * 4 + 30px));
     height: 100dvh;
     min-height: 0;
     overflow: hidden;
@@ -179,19 +180,18 @@
   button.down { transform: translateY(3px); box-shadow: 0 1px 0 #0c120a; }
 
   .touch .system {
-    display: grid;
-    grid-template-columns: repeat(2, auto);
+    display: flex;
     gap: 6px;
     position: fixed;
-    top: max(8px, env(safe-area-inset-top));
-    right: max(8px, env(safe-area-inset-right));
+    bottom: max(8px, env(safe-area-inset-bottom));
+    left: calc(env(safe-area-inset-left) + 6px);
   }
-  .system button { width: calc(var(--btn) * 0.7); height: calc(var(--btn) * 0.7); box-shadow: 0 3px 0 #0c120a; }
+  .system button { width: var(--sys); height: var(--sys); box-shadow: 0 3px 0 #0c120a; }
   .system .flip, .system [data-open="tally"] { font: 14px monospace; }
 
   .touch.flip .pad { grid-column: 3; justify-self: end; margin: 0 6px 0 0; }
   .touch.flip .buttons { grid-column: 1; justify-self: start; margin: 0 0 0 6px; }
-  .touch.flip .system { right: auto; left: max(8px, env(safe-area-inset-left)); }
+  .touch.flip .system { left: auto; right: calc(env(safe-area-inset-right) + 6px); }
 
   @media (orientation: portrait) {
     .touch .rotate {
@@ -265,7 +265,7 @@
       <tr><td>Eat your dinner (bowl fills at 7am and 6pm)</td><td>+50</td></tr>
       <tr><td>Drink from the water bowl</td><td>+15</td></tr>
       <tr><td>Scare a squirrel off a plant it's eating</td><td>+25</td></tr>
-      <tr><td>Get pets from a friend (once each; the kid every 15 sec)</td><td>+50</td></tr>
+      <tr><td>Get pets from a friend (once each; the kid every 5 sec)</td><td>+50</td></tr>
       <tr><td>Bark at a burglar</td><td>+25</td></tr>
       <tr><td>Nap</td><td>+1 / sec</td></tr>
       <tr><td>Stay quiet (every 10 sec without barking, grows)</td><td>+5 up to +25</td></tr>
