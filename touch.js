@@ -55,7 +55,8 @@
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
   document.addEventListener('pointerdown', e => {
-    if (padPointer !== null || e.clientX > innerWidth / 2) return;
+    const flipped = document.documentElement.classList.contains('flip');
+    if (padPointer !== null || (e.clientX > innerWidth / 2) !== flipped) return;
     if (e.target.closest('button')) return;
     if (!document.documentElement.classList.contains('touch')) return;
     e.preventDefault();
@@ -74,6 +75,14 @@
   for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
     pad.addEventListener(type, e => mine(e) && letGo());
   }
+  document.getElementById('flip').addEventListener('pointerdown', e => {
+    e.preventDefault();
+    letGo();
+    const flipped = document.documentElement.classList.toggle('flip');
+    try {
+      localStorage.setItem('sadie.flip', flipped ? '1' : '0');
+    } catch {}
+  });
   addEventListener('blur', letGo);
   document.addEventListener('visibilitychange', letGo);
 }
