@@ -1649,7 +1649,7 @@ function update() {
   updateEffects();
   if (hasHalo() && !state.haloEarned) {
     state.haloEarned = true;
-    banner('DOGGY ANGEL! 2X SPEED 2X POINTS', 240);
+    banner('ANGEL DOGGIE! 2X SPEED 2X POINTS', 240);
     SFX.angel();
   }
   if (isLegend() && !state.legendEarned) {

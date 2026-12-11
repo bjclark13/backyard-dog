@@ -360,7 +360,7 @@ The body meters (pee and poop) fill *upward* and sit side by side as short verti
 
 **The quiet bonus** is the other side of the bark meter. The meter punishes barking too much, and this rewards not barking at all. `rewardQuiet()` checks how long it's been since `lastBark`. Every 10 seconds (`QUIET.ticks`), it pays `5 × streak`, and the streak grows to 5. Any bark sets the streak back to 0. This is a **streak multiplier**: a mistake costs more than the next payout, because you also lose the climb back up. A minute of silence pays 100. Barking once at the 50-second mark costs you the +25 payouts you were about to get, plus the climb back up.
 
-## 13. Halo mode and winning at 10k
+## 13. Angel Doggie (halo mode) and winning at 10k
 
 `hasHalo()` is true at 1000+ points, and two lines create the whole mode:
 
