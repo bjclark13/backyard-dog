@@ -332,7 +332,7 @@ All the values are in `POINTS` at the top of `game.js`:
 | Bark at a friend | −50 each |
 | Burglar gets inside | −1000 |
 | Jump on a friend | −250 |
-| Eat the burger off the grill | −300 |
+| Eat the burger off the grill (1 in 5: WORTH IT, +1000) | −300 |
 | **Fill the bark meter** | **BAD DOG: score to 0, or stays put if it's already below 0** |
 
 **Bad dog is slow.** When the score is below zero, `dogPace()` drops the dog to 60% speed (`BAD_DOG_PACE`). Everyone else keeps their normal speed, so digging yourself into a hole makes it harder to climb out. The halo is the mirror image: it speeds *everything* up.
@@ -353,7 +353,7 @@ All the values are in `POINTS` at the top of `game.js`:
 
 The wear count is the memory. A pee spot sits at 3, so a second pee there reaches 6 and kills it. A spot you've walked across twice sits at 2, so one pee there only yellows it. When a tile grows back halfway, its count drops to 3, and when it grows back fully, the count is cleared. Once the meter is in the red (80+), holding it costs −2 every 2 seconds. If it hits 100, the dog has an accident wherever it's standing: no points, and the same grass rules apply. The `POO` meter works the same way, red at 85.
 
-**Meals and cookouts** are scheduled events. `updateMealsAndCookouts(before)` compares the clock before and after each tick and asks "did we just cross 7:00?" That's an **edge trigger**: it fires once at the moment the time passes the mark, not on every tick while it's 7-something. The food bowl and the burger sit two tiles apart on purpose, so dinner and temptation are side by side. The grill tile `R` is solid, so the dog can't stand on it, but its mouth reaches over the edge. Get within 48px and you'll hear `sniff sniff`, and at 14px the burger is gone.
+**Meals and cookouts** are scheduled events. `updateMealsAndCookouts(before)` compares the clock before and after each tick and asks "did we just cross 7:00?" That's an **edge trigger**: it fires once at the moment the time passes the mark, not on every tick while it's 7-something. The food bowl and the burger sit two tiles apart on purpose, so dinner and temptation are side by side. The grill tile `R` is solid, so the dog can't stand on it, but its mouth reaches over the edge. Get within 48px and you'll hear `sniff sniff`, and at 14px the burger is gone. One time in five (`WORTH_IT_CHANCE`) it's `WORTH IT` for +1000 instead of −300. On average that's 0.2 × 1000 − 0.8 × 300 = −40, so it's a gamble that slightly loses. With the halo the +1000 doubles and the math flips to +160, a nice reward for getting there.
 
 The body meters (pee and poop) fill *upward* and sit side by side as short vertical bars. That's `drawUpMeter()`: the bar fills from the bottom, turns its bright color once you're ready to go, and flashes red near full. Keeping them vertical frees the row for a long `BARK` bar, the one meter that can end your game.
 

@@ -67,6 +67,7 @@ const POINTS = {
   peeOnDeck: -25,
   mud: -5,
   food: 50,
+  worthIt: 1000,
   poopMine: 150,
   guarded: 50,
   burglarBlocked: 100,
@@ -94,6 +95,7 @@ const BOWL = { x: 15 * 16 + 8, y: 9 * 16 + 8 };
 const FOOD_BOWL = { x: 17 * 16 + 8, y: 9 * 16 + 8 };
 const BURGER = { x: 19 * 16 + 8, y: 9 * 16 + 2 };
 const POOP = { ticks: 60, lastsTicks: 18000, stepRadius: 8, fillPerTick: 100 / (60 * 240), perMeal: 25, readyAt: 40, warnAt: 85 };
+const WORTH_IT_CHANCE = 0.2;
 const EAT_TICKS = 60;
 const MEALS = [7, 18];
 const COOKOUTS = [[12, 14], [17, 19]];
@@ -1006,9 +1008,17 @@ function checkBurger(d) {
   const reach = dist(mouth.x, mouth.y, BURGER.x, BURGER.y);
   if (reach < 14) {
     state.burger = false;
+    if (Math.random() < WORTH_IT_CHANCE) {
+      award(POINTS.worthIt, 'WORTH IT', BURGER.x, BURGER.y - 16);
+      banner('WORTH IT!', 180);
+      SFX.great();
+      log('burger', 'worth it');
+      return;
+    }
     award(POINTS.ateBurger, 'ATE THE BURGER', BURGER.x, BURGER.y - 16);
     banner('BAD DOG! THAT WAS DINNER', 180);
     SFX.wipeout();
+    log('burger', 'bad dog');
   } else if (reach < 48 && state.tick % 60 === 0) {
     say('sniff sniff', d.x + 16, d.y - 10);
   }
