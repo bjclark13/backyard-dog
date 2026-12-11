@@ -259,7 +259,7 @@ Two details make this work:
 - **Re-planning.** Every tile change bumps `state.mapVersion`. Each person remembers the version their route was planned on (`routeVersion`), and `followPath` re-runs BFS when it's out of date. So digging a hole in front of a walking burglar makes them turn.
 - **No path means give up.** When BFS can't reach the goal it returns `null`. A burglar sets `blocked`, and `updateBurglar` pays out and sends them back to the gate. Fleeing ignores holes, so they can always get out.
 
-Holes cost −15 each and grow back in 30 seconds, so a wall is expensive and temporary. You build it when you hear the gate, not ahead of time.
+Holes cost −15 each and last 3 minutes (`HOLE_TICKS`), longer than other damage, so you can fortify and then nap. The gate takes just 2 holes to seal, at the two tiles just inside it. The deck can't be dug, so the side entrance can only be mined with poop.
 
 **Two ways in.** Every burglar can use the back door or the window (`W`, left of the door). On the last leg of their walk, `chooseEntry()` runs BFS to both and takes the shortest route that's still open. An entry counts as closed when an awake dog is guarding it (`isGuarded()`, within `GUARD.radius`) or when holes cut off every route to it. They check again every half second (`GUARD.rethinkTicks`), so if you leave the door to cover the window, they turn back toward the door.
 
@@ -274,7 +274,7 @@ Checking twice a second instead of every tick is a small form of **hysteresis**.
 
 **Two ways in, too.** Half of normal burglars come through the gate. The other half come around the side of the house onto the deck at the bottom right (`SIDE_SPOT`), and their noise comes from there. Side burglars skip the walk through the yard and head straight for the door or window, so they're faster. Everyone, burglar or friend, remembers where they came from (`from`) and leaves that way when scared off. Sneaky burglars always come through the gate, because they're hiding behind a delivery. A wall of holes at the gate does nothing against a side burglar, so you can't guard both at once.
 
-**Poop is a mine.** You can only go when the `POO` meter is at least 40. It fills over 4 minutes on its own, and each meal adds 25, so you get about one mine per meal. At 100 the dog goes wherever it's standing (`UH OH`). `poop()` drops `{x, y, t}` into `state.poops`. People don't steer around poop, so it works best on their route between the gate and the door. `steppedInPoop(p)` checks the person's feet against each poop every tick: a burglar runs off (+150), and a friend goes home to clean their shoe (−100). The same mine works on both, so where you put it is a gamble, like barking at the gate. Each poop dries up after 2 minutes (`POOP.lastsTicks`).
+**Poop is a mine.** You can only go when the `POO` meter is at least 40. It fills over 4 minutes on its own, and each meal adds 25, so you get about one mine per meal. At 100 the dog goes wherever it's standing (`UH OH`). `poop()` drops `{x, y, t}` into `state.poops`. People don't steer around poop, so it works best on their route between the gate and the door. `steppedInPoop(p)` checks the person's feet against each poop every tick: a burglar runs off (+150), and a friend goes home to clean their shoe (−100). The same mine works on both, so where you put it is a gamble, like barking at the gate. Each poop lasts 5 minutes (`POOP.lastsTicks`), so you can lay two or three mines before a nap.
 
 ## 11. Collision: boxes and tile corners
 

@@ -77,6 +77,7 @@ const CLOCK = { start: 7 * 60, minutesPerTick: 0.05 };
 const HEARING_TICKS = 180;
 const FAST_SCARE_TICKS = 600;
 const REGROW_TICKS = 1800;
+const HOLE_TICKS = 10800;
 const GRASS = { thinAt: 3, deadAt: 6, perPee: 3 };
 const WORN_LOOK = { walk: ['l', 'w'], pee: ['y', 'z'] };
 const BLADDER = { fillPerTick: 100 / (60 * 120), perDrink: 40, reliefAt: 50, emptyAt: 15, warnAt: 80 };
@@ -86,7 +87,7 @@ const BOWL_REFILL_TICKS = 1800;
 const BOWL = { x: 15 * 16 + 8, y: 9 * 16 + 8 };
 const FOOD_BOWL = { x: 17 * 16 + 8, y: 9 * 16 + 8 };
 const BURGER = { x: 19 * 16 + 8, y: 9 * 16 + 2 };
-const POOP = { ticks: 60, lastsTicks: 7200, stepRadius: 8, fillPerTick: 100 / (60 * 240), perMeal: 25, readyAt: 40, warnAt: 85 };
+const POOP = { ticks: 60, lastsTicks: 18000, stepRadius: 8, fillPerTick: 100 / (60 * 240), perMeal: 25, readyAt: 40, warnAt: 85 };
 const EAT_TICKS = 60;
 const MEALS = [7, 18];
 const COOKOUTS = [[12, 14], [17, 19]];
@@ -465,7 +466,7 @@ function damage(px, py, ch) {
   const r = Math.floor(py / TILE);
   setTile(px, py, ch);
   state.regrow = state.regrow.filter(g => g.c !== c || g.r !== r);
-  state.regrow.push({ c, r, t: REGROW_TICKS });
+  state.regrow.push({ c, r, t: ch === 'h' ? HOLE_TICKS : REGROW_TICKS });
 }
 
 const HALFWAY_BACK = { x: 's', w: 'l', z: 'y' };
