@@ -59,6 +59,7 @@ const NERVE = { friend: 2, burglar: 3, unseen: 2 };
 const GATE_GAP_TICKS = 120;
 const SNEAK_CHANCE = 0.5;
 const SNEAK_TICKS = 50;
+const AVOID_RADIUS = 44;
 const HEARING_RANGE = 120;
 
 // Neighbor side: N their house, O their door, q their yard, V fence between yards.
@@ -228,7 +229,17 @@ const ART = {
 
 const RAINBOW = ['#ff5a5a', '#ffa64d', '#ffe14d', '#8fd14f', '#4dc3ff', '#b07cff'];
 
-const mid = () => ({ x: YARD_X + 16 + Math.random() * (W - YARD_X - 56), y: 70 + Math.random() * 30 });
+const PERSON_FEET = { x: 12, y: 30 };
+const tilePoint = (c, r) => ({ x: c * TILE + 8 - PERSON_FEET.x, y: r * TILE + 8 - PERSON_FEET.y });
+
+function mid() {
+  for (let tries = 0; tries < 30; tries++) {
+    const c = 6 + Math.floor(Math.random() * 14);
+    const r = 3 + Math.floor(Math.random() * 6);
+    if (MAP[r][c] === '.') return tilePoint(c, r);
+  }
+  return tilePoint(12, 9);
+}
 
 const GATE_CUES = ['crunch', 'thud', 'rustle'];
 const randomGateCue = () => GATE_CUES[Math.floor(Math.random() * GATE_CUES.length)];
@@ -440,14 +451,86 @@ function moveToward(e, tx, ty, baseSpeed) {
   if (Math.abs(dx) > 0.5) e.dir = Math.sign(dx);
 }
 
+const PEOPLE_WALK_ON = '.hGDqO';
+
+function feetTile(p) {
+  return {
+    c: clamp(Math.floor((p.x + PERSON_FEET.x) / TILE), 0, COLS - 1),
+    r: clamp(Math.floor((p.y + PERSON_FEET.y) / TILE), 0, ROWS - 1),
+  };
+}
+
+const personCanStand = (x, y) => PEOPLE_WALK_ON.includes(tileAt(x + PERSON_FEET.x, y + PERSON_FEET.y));
+
+function routeTo(p, target) {
+  const start = feetTile(p);
+  const goal = feetTile(target);
+  const key = t => t.r * COLS + t.c;
+  const cameFrom = new Map([[key(start), null]]);
+  const queue = [start];
+
+  while (queue.length) {
+    const cur = queue.shift();
+    if (key(cur) === key(goal)) break;
+    for (const [dc, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const next = { c: cur.c + dc, r: cur.r + dr };
+      if (next.r < 0 || next.r >= ROWS || next.c < 0 || next.c >= COLS || cameFrom.has(key(next))) continue;
+      if (!PEOPLE_WALK_ON.includes(state.tiles[next.r][next.c]) && key(next) !== key(goal)) continue;
+      cameFrom.set(key(next), cur);
+      queue.push(next);
+    }
+  }
+
+  const route = [target];
+  if (!cameFrom.has(key(goal))) return route;
+  for (let t = cameFrom.get(key(goal)); t && key(t) !== key(start); t = cameFrom.get(key(t))) {
+    route.unshift(tilePoint(t.c, t.r));
+  }
+  return route;
+}
+
+function steerAroundDog(p, dx, dy) {
+  const d = state.dog;
+  const ax = p.x + PERSON_FEET.x - (d.x + 16);
+  const ay = p.y + PERSON_FEET.y - (d.y + 20);
+  const gap = Math.hypot(ax, ay);
+  if (gap === 0 || gap > AVOID_RADIUS) return [dx, dy];
+  const push = ((AVOID_RADIUS - gap) / AVOID_RADIUS) * 1.5;
+  const sx = dx + (ax / gap) * push;
+  const sy = dy + (ay / gap) * push;
+  const len = Math.hypot(sx, sy) || 1;
+  return [sx / len, sy / len];
+}
+
+function walk(p, tx, ty, baseSpeed) {
+  const speed = baseSpeed * pace();
+  const remaining = Math.hypot(tx - p.x, ty - p.y);
+  if (remaining <= speed) {
+    p.x = tx;
+    p.y = ty;
+    return;
+  }
+  let dx = (tx - p.x) / remaining;
+  let dy = (ty - p.y) / remaining;
+  if (p.avoidDog) [dx, dy] = steerAroundDog(p, dx, dy);
+  if (personCanStand(p.x + dx * speed, p.y)) p.x += dx * speed;
+  if (personCanStand(p.x, p.y + dy * speed)) p.y += dy * speed;
+  if (Math.abs(dx) > 0.1) p.dir = Math.sign(dx);
+}
+
 function followPath(p, speed) {
   if (p.wait > 0) {
     p.wait--;
     return false;
   }
   const w = p.path[p.step];
-  moveToward(p, w.x, w.y, speed);
-  if (p.x !== w.x || p.y !== w.y) return false;
+  p.route ??= routeTo(p, w);
+  const next = p.route[0];
+  walk(p, next.x, next.y, speed);
+  if (p.x !== next.x || p.y !== next.y) return false;
+  p.route.shift();
+  if (p.route.length) return false;
+  p.route = null;
   if (w.wait) p.wait = w.wait;
   if (w.drop) dropPackage(p);
   return ++p.step >= p.path.length;
@@ -458,6 +541,7 @@ function scareOff(p, exit) {
   p.path = [exit];
   p.step = 0;
   p.wait = 0;
+  p.route = null;
 }
 
 const unseen = () => [...state.people, state.burglar].filter(p => p?.hidden > 0 && !p.silent);
@@ -863,7 +947,7 @@ function spawnFriend() {
   const path = makePath();
   state.people.push({
     kind, ...path[0], dir: 1, path, step: 1, wait: 0, startled: 0, barked: 0,
-    hidden: HEARING_TICKS, cue, hasBox: kind === 'delivery',
+    hidden: HEARING_TICKS, cue, hasBox: kind === 'delivery', avoidDog: true,
   });
   SFX[cue]();
 }
