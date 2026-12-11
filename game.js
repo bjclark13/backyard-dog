@@ -49,6 +49,7 @@ const POINTS = {
   peeRelief: 20,
   deadGrass: -20,
   peeOnPlants: -25,
+  mud: -5,
   scaredOffUnseenFriend: -150,
   robbed: -200,
 };
@@ -434,7 +435,10 @@ function wearGrass(d) {
   if (t !== '.' && t !== 'l') return;
   const passes = (state.wear.get(key) ?? 0) + (d.sprinting ? 2 : 1);
   state.wear.set(key, passes);
-  if (passes >= GRASS.muddyAt) damage(x, y, 'w');
+  if (passes >= GRASS.muddyAt) {
+    damage(x, y, 'w');
+    award(POINTS.mud, 'MUD', x, d.y - 10);
+  }
   else if (passes >= GRASS.thinAt && t === '.') damage(x, y, 'l');
 }
 

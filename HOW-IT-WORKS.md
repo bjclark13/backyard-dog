@@ -250,6 +250,7 @@ All the values are in `POINTS` at the top of `game.js`:
 | Tidy yard: a whole day with no trampling or digging | +500 at midnight |
 | Squirrel eats a plant | −5 |
 | Trample plants / tomatoes | −10 / −20 |
+| Wear grass down to mud (6 passes) | −5 |
 | Pee on the same spot twice (kills the grass) | −20 |
 | Pee on plants | −25 |
 | Dig a hole / dig the garden | −15 / −25 |
