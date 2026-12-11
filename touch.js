@@ -19,7 +19,7 @@
   const knob = document.getElementById('knob');
   const STICK_KEYS = ['arrowleft', 'arrowright', 'arrowup', 'arrowdown', 'shift'];
   const DEAD_ZONE = 0.35;
-  const CHASE_AT = 0.8;
+  const CHASE_AT = 1.25;
   let padPointer = null;
 
   const hold = (key, on) => (on ? held.add(key) : held.delete(key));
@@ -46,16 +46,30 @@
 
   function letGo() {
     padPointer = null;
+    pad.style.cssText = '';
     knob.style.transform = '';
     pad.classList.remove('chase');
     STICK_KEYS.forEach(k => held.delete(k));
   }
 
-  pad.addEventListener('pointerdown', e => {
+  function grab(e) {
     e.preventDefault();
     padPointer = e.pointerId;
     pad.setPointerCapture(e.pointerId);
+  }
+
+  pad.addEventListener('pointerdown', e => {
+    grab(e);
     steer(e);
+  });
+
+  document.addEventListener('pointerdown', e => {
+    if (padPointer !== null || e.clientX > innerWidth / 2) return;
+    if (e.target.closest('button, .pad')) return;
+    if (!document.documentElement.classList.contains('touch')) return;
+    const size = pad.getBoundingClientRect().width;
+    pad.style.cssText = `position: fixed; margin: 0; left: ${e.clientX - size / 2}px; top: ${e.clientY - size / 2}px;`;
+    grab(e);
   });
   pad.addEventListener('pointermove', e => {
     if (e.pointerId === padPointer) steer(e);
