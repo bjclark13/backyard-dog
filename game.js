@@ -33,6 +33,7 @@ const SPEED = {
   neighbor: 0.4,
   santa: 0.5,
   batman: 0.8,
+  batmanHunting: 1.4,
 };
 
 const POINTS = {
@@ -40,6 +41,7 @@ const POINTS = {
   rabbit: 100,
   catHome: 75,
   burglar: 500,
+  batmanCatch: 250,
   scareBurglar: 25,
   nap: 1,
   quietDog: 5,
@@ -974,6 +976,7 @@ function toggleNap() {
 }
 
 const PET_AGAIN_TICKS = { kid: 900 };
+const PETS_FROM = { santa: [1000, 'HO HO HO'] };
 
 function askForPets() {
   const d = state.dog;
@@ -987,7 +990,8 @@ function askForPets() {
     const ready = friend.pettedAt === undefined || (again && state.tick - friend.pettedAt >= again);
     if (!ready) return say(again ? 'in a bit' : 'already petted', cx, d.y - 10);
     friend.pettedAt = state.tick;
-    award(POINTS.pets, 'PETS', friend.x + 12, friend.y - 10);
+    const [points, label] = PETS_FROM[friend.kind] ?? [POINTS.pets, 'PETS'];
+    award(points, label, friend.x + 12, friend.y - 10);
     for (let i = 0; i < 3; i++) state.hearts.push({ x: cx - 10 + i * 8, y: d.y - 4 - i * 4, t: 60 });
     SFX.good();
     return;
@@ -1569,6 +1573,23 @@ function dropPackage(p) {
   state.packages.push({ x: p.x + 6, y: p.y + 26, t: 900, gift: p.kind === 'santa' });
 }
 
+function hunt(p, b) {
+  if (!p.hunting || !p.route?.length || state.tick % 30 === 0) {
+    const route = routeTo(p, b);
+    p.route = route?.length ? route : [{ x: b.x, y: b.y }];
+  }
+  p.hunting = true;
+  const next = p.route[0];
+  walk(p, next.x, next.y, SPEED.batmanHunting);
+  if (p.x === next.x && p.y === next.y) p.route.shift();
+  if (!overlap(personBox(p), personBox(b))) return;
+  award(POINTS.batmanCatch, 'BATMAN!', b.x + 12, b.y - 10);
+  banner('BATMAN GOT THE BURGLAR!');
+  SFX.great();
+  state.burglar = null;
+  p.route = p.hunting = null;
+}
+
 function updatePeople() {
   for (const p of state.people) {
     if (p.hidden > 0) {
@@ -1579,7 +1600,11 @@ function updatePeople() {
     if (p.startled > 0) p.startled--;
     const boost = p.fleeing ? FLEE_SPEEDUP : p.startled > 0 ? 2 : 1;
     const speed = FRIENDS[p.kind].speed * boost;
-    if (followPath(p, speed)) p.gone = true;
+    if (p.kind === 'batman' && !p.fleeing && state.burglar && !state.burglar.hidden) hunt(p, state.burglar);
+    else {
+      if (p.hunting) p.route = p.hunting = null;
+      if (followPath(p, speed)) p.gone = true;
+    }
 
     if (tripped(p)) {
       award(POINTS.friendTripped, 'TRIPPED', p.x + 12, p.y - 10);
