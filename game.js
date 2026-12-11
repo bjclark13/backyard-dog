@@ -56,6 +56,9 @@ const SQUIRREL_MUNCH_TICKS = 90;
 const QUIET = { ticks: 600, maxStreak: 5 };
 const FLEE_SPEEDUP = 2.5;
 const NERVE = { friend: 2, burglar: 3, unseen: 2 };
+const GATE_GAP_TICKS = 120;
+const SNEAK_CHANCE = 0.5;
+const SNEAK_TICKS = 50;
 const HEARING_RANGE = 120;
 
 // Neighbor side: N their house, O their door, q their yard, V fence between yards.
@@ -457,7 +460,7 @@ function scareOff(p, exit) {
   p.wait = 0;
 }
 
-const unseen = () => [...state.people, state.burglar].filter(p => p?.hidden > 0);
+const unseen = () => [...state.people, state.burglar].filter(p => p?.hidden > 0 && !p.silent);
 const somethingHeard = () => unseen().length > 0;
 const cueSpot = p => ({ x: p.path[0].x + 12, y: Math.max(6, p.path[0].y + 16) });
 
@@ -791,10 +794,23 @@ function updateSquirrels() {
   state.squirrels = state.squirrels.filter(s => !s.gone);
 }
 
-function spawnBurglar() {
+function spawnBurglar(sneaky = false) {
   const path = [GATE_SPOT, mid(), DOOR_SPOT];
-  state.burglar = { ...path[0], dir: 1, frozen: 0, path, step: 1, wait: 0, barked: 0, hidden: HEARING_TICKS, cue: randomGateCue() };
-  SFX[state.burglar.cue]();
+  state.burglar = {
+    ...path[0], dir: 1, frozen: 0, path, step: 1, wait: 0, barked: 0,
+    hidden: sneaky ? SNEAK_TICKS : HEARING_TICKS, silent: sneaky, cue: randomGateCue(),
+  };
+  if (!sneaky) SFX[state.burglar.cue]();
+  state.nextBurglar = 1500 + Math.random() * 900;
+}
+
+const usesGate = p => p.path[0] === GATE_SPOT;
+const gateBusy = () =>
+  [...state.people, state.burglar].some(p => p && usesGate(p) && (p.hidden > 0 || state.tick - p.shownAt < GATE_GAP_TICKS));
+
+function arrive(p) {
+  p.shownAt = state.tick;
+  if (p.kind === 'delivery' && !state.burglar && Math.random() < SNEAK_CHANCE) spawnBurglar(true);
 }
 
 function updateBurglar() {
@@ -805,9 +821,9 @@ function updateBurglar() {
   if (b.hidden > 0) {
     if (--b.hidden === 0) {
       b.shownAt = state.tick;
-      banner('INTRUDER!');
+      banner(b.silent ? 'SNEAKY BURGLAR!' : 'INTRUDER!');
       SFX.alarm();
-    } else if (b.hidden % 40 === 0) {
+    } else if (!b.silent && b.hidden % 40 === 0) {
       SFX[b.cue]();
     }
     return;
@@ -837,7 +853,8 @@ function spawnFriend() {
   const h = hour();
   const kinds = Object.keys(FRIENDS).filter(k => {
     const [open, close] = FRIENDS[k].hours;
-    return h >= open && h < close && !state.people.some(p => p.kind === k);
+    const gateClear = FRIENDS[k].exit !== GATE_SPOT || (!gateBusy() && !state.burglar);
+    return h >= open && h < close && gateClear && !state.people.some(p => p.kind === k);
   });
   if (!kinds.length) return;
   const kind = kinds[Math.floor(Math.random() * kinds.length)];
@@ -860,7 +877,8 @@ function dropPackage(p) {
 function updatePeople() {
   for (const p of state.people) {
     if (p.hidden > 0) {
-      if (--p.hidden % 45 === 0) SFX[p.cue]();
+      if (--p.hidden === 0) arrive(p);
+      else if (p.hidden % 45 === 0) SFX[p.cue]();
       continue;
     }
     if (p.startled > 0) p.startled--;
@@ -897,8 +915,8 @@ function updateSpawns() {
   }
   state.nextBurglar -= night ? 2 : 0;
   if (!state.burglar && --state.nextBurglar <= 0) {
-    spawnBurglar();
-    state.nextBurglar = 1500 + Math.random() * 900;
+    if (gateBusy()) state.nextBurglar = 60;
+    else spawnBurglar();
   }
   if (--state.nextFriend <= 0) {
     if (state.people.length < 2) spawnFriend();
@@ -1330,7 +1348,7 @@ function draw() {
   drawBigTreeCanopy();
   drawNight();
   state.hearts.forEach(h => sprite(SPR.heart.R, h.x, h.y));
-  [...state.people, b].filter(p => p?.hidden).forEach(drawCue);
+  unseen().forEach(drawCue);
   state.floats.forEach(drawFloat);
   ctx.restore();
 
