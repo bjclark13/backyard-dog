@@ -1721,7 +1721,7 @@ function siding(g, x, y, base, line) {
 }
 
 function house(g, x, y, c, r) {
-  px(g, x, y, 16, 16, '#b8976a');
+  px(g, x, y, 16, 16, '#9c7250');
   for (let row = 0; row < 4; row++) {
     for (let bx = row % 2 ? -4 : 0; bx < 16; bx += 8) {
       const left = Math.max(0, bx);
