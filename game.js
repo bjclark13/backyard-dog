@@ -53,6 +53,7 @@ const CLOCK = { start: 7 * 60, minutesPerTick: 0.05 };
 const HEARING_TICKS = 180;
 const FAST_SCARE_TICKS = 600;
 const REGROW_TICKS = 1800;
+const GRASS = { thinAt: 3, muddyAt: 6 };
 const SQUIRREL_MUNCH_TICKS = 90;
 const QUIET = { ticks: 600, maxStreak: 5 };
 const FLEE_SPEEDUP = 2.5;
@@ -343,7 +344,7 @@ function reset() {
     bgDirty: true,
     dog: {
       x: 192, y: 140, dir: 1, mode: 'idle', timer: 0, walk: 0, sprinting: false,
-      barkCooldown: 0, barkAnim: 0, barks: [], barkMeter: 0, napTicks: 0, lastBark: 0, quietStreak: 0,
+      barkCooldown: 0, barkAnim: 0, barks: [], barkMeter: 0, napTicks: 0, lastBark: 0, quietStreak: 0, lastTile: -1,
     },
     squirrels: [],
     burglar: null,
@@ -357,6 +358,7 @@ function reset() {
     haloEarned: false,
     legendEarned: false,
     tidyToday: true,
+    wear: new Map(),
     nextSquirrel: 180,
     nextBurglar: 1200,
     nextFriend: 480,
@@ -387,19 +389,41 @@ function damage(px, py, ch) {
   state.regrow.push({ c, r, t: REGROW_TICKS });
 }
 
+const HALFWAY_BACK = { x: 's', w: 'l' };
+
 function updateRegrow() {
   for (const g of state.regrow) {
     g.t--;
-    if (g.t === REGROW_TICKS / 2 && state.tiles[g.r][g.c] === 'x') {
-      state.tiles[g.r][g.c] = 's';
+    const key = g.r * COLS + g.c;
+    const halfway = HALFWAY_BACK[state.tiles[g.r][g.c]];
+    if (g.t === REGROW_TICKS / 2 && halfway) {
+      state.tiles[g.r][g.c] = halfway;
+      if (halfway === 'l') state.wear.set(key, GRASS.thinAt);
       state.bgDirty = true;
     }
     if (g.t <= 0) {
       state.tiles[g.r][g.c] = MAP[g.r][g.c];
+      state.wear.delete(key);
       state.bgDirty = true;
     }
   }
   state.regrow = state.regrow.filter(g => g.t > 0);
+}
+
+function wearGrass(d) {
+  const { x, y } = dogFeet(d);
+  const c = Math.floor(x / TILE);
+  const r = Math.floor(y / TILE);
+  const key = r * COLS + c;
+  if (key === d.lastTile) return;
+  d.lastTile = key;
+
+  const t = state.tiles[r][c];
+  if (t !== '.' && t !== 'l') return;
+  const passes = (state.wear.get(key) ?? 0) + (d.sprinting ? 2 : 1);
+  state.wear.set(key, passes);
+  if (passes >= GRASS.muddyAt) damage(x, y, 'w');
+  else if (passes >= GRASS.thinAt && t === '.') damage(x, y, 'l');
 }
 
 const isGarden = t => t === 'P' || t === 'M';
@@ -453,7 +477,7 @@ function moveToward(e, tx, ty, baseSpeed) {
   if (Math.abs(dx) > 0.5) e.dir = Math.sign(dx);
 }
 
-const PEOPLE_WALK_ON = '.hGDqO';
+const PEOPLE_WALK_ON = '.hlwGDqO';
 
 function feetTile(p) {
   return {
@@ -724,7 +748,7 @@ function finishAction() {
   if (d.mode === 'dig') {
     state.tidyToday = false;
     const t = tileAt(fx, fy);
-    if (t === '.') {
+    if (t === '.' || t === 'l' || t === 'w') {
       damage(fx, fy, 'h');
       award(POINTS.digGrass, 'HOLE', fx, d.y - 10);
     } else if (isGarden(t) || t === 's') {
@@ -803,6 +827,7 @@ function updateDog() {
     dirt(d.x + (d.dir > 0 ? 4 : 28), d.y + 22, '#c8d8a0');
   }
   trample();
+  wearGrass(d);
 }
 
 function randomYardPoint() {
@@ -1199,6 +1224,24 @@ const TILE_ART = {
     grass(g, x, y, c, r);
     blob(g, x + 8, y + 9, 4, '#6b4423');
     blob(g, x + 8, y + 9, 3, '#2a180a');
+  },
+  l(g, x, y, c, r) {
+    px(g, x, y, 16, 16, '#8aa846');
+    for (let i = 0; i < 6; i++) {
+      const h = hash(c, r, i, 11);
+      px(g, x + (h % 15), y + ((h >> 4) % 15), 2, 1, i % 2 ? '#a89a52' : '#6e9a3a');
+    }
+  },
+  w(g, x, y, c, r) {
+    px(g, x, y, 16, 16, '#7a5a32');
+    for (let i = 0; i < 5; i++) {
+      const h = hash(c, r, i, 13);
+      px(g, x + (h % 14), y + ((h >> 4) % 14), 3, 2, '#5e4224');
+    }
+    for (let i = 0; i < 3; i++) {
+      const h = hash(c, r, i, 17);
+      px(g, x + (h % 15), y + ((h >> 4) % 14), 1, 2, '#6e9a3a');
+    }
   },
   H: house,
   D(g, x, y, c, r) {

@@ -91,6 +91,7 @@ The map is a 21×12 grid of 16-pixel tiles. Each letter has a drawing function i
 - **Pre-rendering.** The yard is painted once onto a hidden canvas (`bg`) and copied each frame. It's only repainted when `state.bgDirty` is true.
 - **Solid tiles.** `SOLID = 'FGHDTNOqV'` lists the tiles the dog can't enter. The neighbor's yard (`q`) is solid, which keeps the dog on our side of the fence.
 - **The map can change.** Trampling or a hungry squirrel turns `M` into `x` (torn-up dirt), and digging turns `.` into `h` (a hole).
+- **Grass wears down.** `wearGrass()` counts each time the dog's feet enter a grass tile, and running counts twice. The counts live in `state.wear`, keyed by tile. At 3 passes the tile becomes `l` (thin grass), and at 6 it becomes `w` (mud). The dog only counts as entering when its feet move to a *new* tile (`lastTile`), so standing still or wiggling inside a tile doesn't wear anything.
 - **The map heals.** `damage()` changes a tile and also adds a timer to `state.regrow`. Halfway through, `x` becomes `s` (sprouts). When the timer ends, the tile goes back to whatever the original `MAP` had there. The original map never changes, so it doubles as the "how it should look" copy.
 
 ## 5. All the game's data lives in `state`
