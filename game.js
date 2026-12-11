@@ -37,7 +37,7 @@ const POINTS = {
   digAgain: -5,
   nuisanceBark: -10,
   barkAtFriend: -50,
-  jumpOnFriend: -100,
+  jumpOnFriend: -250,
   tidyDay: 500,
   pets: 50,
   petsFromBurglar: -100,
@@ -89,7 +89,7 @@ const AVOID_RADIUS = 44;
 const HEARING_RANGE = 120;
 
 // Neighbor side: N their house, O their door, q their yard, V fence between yards.
-// Our side: F fence, G gate, T tree, P plants, M tomatoes, H house, D back door, K deck, R grill, . grass
+// Our side: F fence, G gate, T tree, P plants, M tomatoes, H house, W window, D back door, K deck, R grill, . grass
 const MAP = [
   'NFFFF' + 'FFFFFFFGGFFFFFFF',
   'NqqqV' + 'T..............T',
@@ -102,13 +102,14 @@ const MAP = [
   'NqqqV' + '.PP..........PP.',
   'NqqqV' + '.......KKKKKKKRK',
   'NqqqV' + '.......KKKKKKKKK',
-  'NFFFF' + 'HHHHHHHDDHHHHHHH',
+  'NFFFF' + 'HHWWHHHDDHHHHHHH',
 ];
-const SOLID = 'FGHDTNOqVR';
+const SOLID = 'FGHDWTNOqVR';
 
 const TREES = [{ x: YARD_X + 8, y: 22 }, { x: W - 8, y: 22 }];
 const GATE_SPOT = { x: GATE_X - 12, y: -16 };
 const DOOR_SPOT = { x: GATE_X - 12, y: 146 };
+const WINDOW_SPOT = { x: 8 * TILE - 12, y: 146 };
 const NEIGHBOR_DOOR = { x: -6, y: 74 };
 
 const PALETTE = {
@@ -1086,7 +1087,8 @@ function updateSquirrels() {
 }
 
 function spawnBurglar(sneaky = false) {
-  const path = [GATE_SPOT, mid(), DOOR_SPOT];
+  const entry = Math.random() < 0.5 ? DOOR_SPOT : WINDOW_SPOT;
+  const path = [GATE_SPOT, mid(), entry];
   state.burglar = {
     ...path[0], dir: 1, frozen: 0, path, step: 1, wait: 0, barked: 0,
     hidden: sneaky ? SNEAK_TICKS : HEARING_TICKS, silent: sneaky, cue: randomGateCue(), avoidHoles: true,
@@ -1512,6 +1514,14 @@ const TILE_ART = {
     px(g, x + (left ? 3 : 0), y + 1, 13, 15, '#4a2410');
     px(g, x + (left ? 4 : 0), y + 2, 12, 14, '#7a3b1d');
     px(g, x + (left ? 12 : 2), y + 8, 2, 2, '#ffe14d');
+  },
+  W(g, x, y, c, r) {
+    house(g, x, y, c, r);
+    const left = isLeftHalf(c, r);
+    px(g, x + (left ? 3 : 0), y + 3, 13, 11, '#e8e0d0');
+    px(g, x + (left ? 4 : 0), y + 4, 11, 9, '#bfe3ff');
+    px(g, x + (left ? 15 : 0), y + 4, 1, 9, '#e8e0d0');
+    px(g, x + (left ? 2 : 0), y + 13, 14, 2, '#5a2a1a');
   },
   N(g, x, y, c, r) {
     siding(g, x, y, ...NEIGHBOR_SIDING);

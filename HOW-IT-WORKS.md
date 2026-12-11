@@ -242,6 +242,8 @@ Two details make this work:
 
 Holes cost −15 each and grow back in 30 seconds, so a wall is expensive and temporary. You build it when you hear the gate, not ahead of time.
 
+**Two ways in.** Each burglar picks the back door or the window (`W`, left of the door) when they spawn, and you can't tell which until they move. Sitting in front of the door only covers half of them. That's a classic tower-defense move: more than one lane, so a single choke point isn't enough.
+
 **Poop is a mine.** `poop()` drops `{x, y, t}` into `state.poops`. People don't steer around poop, so it works best on their route between the gate and the door. `steppedInPoop(p)` checks the person's feet against each poop every tick: a burglar runs off (+150), and a friend goes home to clean their shoe (−100). The same mine works on both, so where you put it is a gamble, like barking at the gate. Each poop dries up after 2 minutes (`POOP.lastsTicks`).
 
 ## 11. Collision: boxes and tile corners
@@ -289,7 +291,7 @@ All the values are in `POINTS` at the top of `game.js`:
 | Bark at nothing 4+ times in 5s | −10 |
 | Bark at a friend | −50 each |
 | Burglar gets inside | −200 |
-| Jump on a friend | −100 |
+| Jump on a friend | −250 |
 | Eat the burger off the grill | −300 |
 | **Fill the bark meter** | **BAD DOG: score to 0** |
 
