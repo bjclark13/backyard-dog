@@ -140,7 +140,9 @@ Modes also decide what touching means. Running into a friend while in `walk` mod
 
 | Time | What changes |
 |---|---|
-| 8pm–6am | squirrels stop spawning, burglars come 3× as often |
+| 8pm–6am | squirrels stop spawning and any still out head home; burglars come 3× as often |
+| 7am, 6pm | the food bowl fills (`MEALS`) |
+| 12–2pm, 5–7pm | a burger sits on the grill (`COOKOUTS`) |
 | midnight | the day counter goes up, and if `tidyToday` is still true, you get the tidy-yard bonus |
 | `FRIENDS[kind].hours` | delivery 8am–9pm, visitors 9am–11pm, neighbor 7am–10pm. Guests overlap with night so a noise after dark is still a gamble |
 | dusk/dawn | `darkness()` fades a navy layer over the yard, and the neighbor's windows glow |
@@ -240,6 +242,7 @@ All the values are in `POINTS` at the top of `game.js`:
 | Scare a burglar off (3 barks) | +100, plus up to +300 for speed |
 | Catch a squirrel | +100 |
 | Pee with the bladder meter half full or more | +20 |
+| Eat dinner from the food bowl | +50 |
 | Drink from the water bowl | +15 |
 | Scare a squirrel off a plant it's eating | +25 |
 | Bark at a burglar | +25 |
@@ -258,6 +261,7 @@ All the values are in `POINTS` at the top of `game.js`:
 | Bark at a friend | −50 each |
 | Burglar gets inside | −200 |
 | Jump on a friend | −100 |
+| Eat the burger off the grill | −300 |
 | **Fill the bark meter** | **BAD DOG: score to 0** |
 
 **The fast-scare bonus** slides down over time. The burglar records `shownAt` when they step in, and the bonus is `300 × (1 − elapsed / 600 ticks)`. Scaring them off instantly gets the full +300, and after 10 seconds the bonus is 0. This is a **linear falloff**, a common way to reward speed without a hard cutoff.
@@ -271,6 +275,8 @@ All the values are in `POINTS` at the top of `game.js`:
 ```
 
 The game remembers where you've peed by changing the tile itself, not with a separate list. A yellowed `y` tile *is* the memory, and when it grows back to grass, the dog can use that spot again. If the meter hits 100, the dog has an accident wherever it's standing: no points, and the same grass rules apply.
+
+**Meals and cookouts** are scheduled events. `updateMealsAndCookouts(before)` compares the clock before and after each tick and asks "did we just cross 7:00?" That's an **edge trigger**: it fires once at the moment the time passes the mark, not on every tick while it's 7-something. The food bowl and the burger sit two tiles apart on purpose, so dinner and temptation are side by side. The grill tile `R` is solid, so the dog can't stand on it, but its mouth reaches over the edge. Get within 48px and you'll hear `sniff sniff`, and at 14px the burger is gone.
 
 **The bark meter** (top bar) shows how annoyed the household is getting. Each bark adds 12. A bark at nothing adds 6 more and a bark at a friend adds 12 more. The meter drains slowly (`BARK_METER.drain`), and above 70 it flashes red. It's a **resource meter**: the drain rate is the real rule, and it limits barking to about one every 2 seconds.
 

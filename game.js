@@ -50,6 +50,8 @@ const POINTS = {
   deadGrass: -20,
   peeOnPlants: -25,
   mud: -5,
+  food: 50,
+  ateBurger: -300,
   scaredOffUnseenFriend: -150,
   robbed: -200,
 };
@@ -65,6 +67,11 @@ const PEE_TICKS = 50;
 const DRINK_TICKS = 45;
 const BOWL_REFILL_TICKS = 1800;
 const BOWL = { x: 15 * 16 + 8, y: 9 * 16 + 8 };
+const FOOD_BOWL = { x: 17 * 16 + 8, y: 9 * 16 + 8 };
+const BURGER = { x: 19 * 16 + 8, y: 9 * 16 + 2 };
+const EAT_TICKS = 60;
+const MEALS = [7, 18];
+const COOKOUTS = [[12, 14], [17, 19]];
 const SQUIRREL_MUNCH_TICKS = 90;
 const QUIET = { ticks: 600, maxStreak: 5 };
 const FLEE_SPEEDUP = 2.5;
@@ -76,7 +83,7 @@ const AVOID_RADIUS = 44;
 const HEARING_RANGE = 120;
 
 // Neighbor side: N their house, O their door, q their yard, V fence between yards.
-// Our side: F fence, G gate, T tree, P plants, M tomatoes, H house, D back door, K deck, . grass
+// Our side: F fence, G gate, T tree, P plants, M tomatoes, H house, D back door, K deck, R grill, . grass
 const MAP = [
   'NFFFF' + 'FFFFFFFGGFFFFFFF',
   'NqqqV' + 'T..............T',
@@ -87,11 +94,11 @@ const MAP = [
   'OqqqV' + '.PP...MMMM...PP.',
   'NqqqV' + '.PP..........PP.',
   'NqqqV' + '.PP..........PP.',
-  'NqqqV' + '.......KKKKKKKKK',
+  'NqqqV' + '.......KKKKKKKRK',
   'NqqqV' + '.......KKKKKKKKK',
   'NFFFF' + 'HHHHHHHDDHHHHHHH',
 ];
-const SOLID = 'FGHDTNOqV';
+const SOLID = 'FGHDTNOqVR';
 
 const TREES = [{ x: YARD_X + 8, y: 22 }, { x: W - 8, y: 22 }];
 const GATE_SPOT = { x: GATE_X - 12, y: -16 };
@@ -236,6 +243,7 @@ const ART = {
     '............',
   ],
   halo: ['.hhhhhh.', 'h......h', '.hhhhhh.'],
+  burger: ['.cccc.', 'cccccc', 'llllll', 'dddddd', '.cccc.'],
   heart: ['.ff.ff.', 'fffffff', 'fffffff', '.fffff.', '..fff..', '...f...'],
   wingUp: ['......ww', '....wwww', '..wwwwwa', 'wwwwwaa.', '.aaaa...'],
   wingDown: ['wwwwwaa.', '.wwwwwww', '...wwwww', '.....www', '.......a'],
@@ -372,6 +380,8 @@ function reset() {
     tidyToday: true,
     wear: new Map(),
     bowl: { full: true, refill: 0 },
+    food: true,
+    burger: false,
     nextSquirrel: 180,
     nextBurglar: 1200,
     nextFriend: 480,
@@ -438,8 +448,9 @@ function wearGrass(d) {
   if (passes >= GRASS.muddyAt) {
     damage(x, y, 'w');
     award(POINTS.mud, 'MUD', x, d.y - 10);
+  } else if (passes >= GRASS.thinAt && t === '.') {
+    damage(x, y, 'l');
   }
-  else if (passes >= GRASS.thinAt && t === '.') damage(x, y, 'l');
 }
 
 const isGarden = t => t === 'P' || t === 'M';
@@ -638,7 +649,7 @@ addEventListener('keydown', e => {
 addEventListener('keyup', e => releaseKey(e.key.toLowerCase()));
 addEventListener('blur', () => held.clear());
 
-const busy = d => ['dig', 'beg', 'pee', 'drink'].includes(d.mode);
+const busy = d => ['dig', 'beg', 'pee', 'drink', 'eat'].includes(d.mode);
 
 function bark() {
   const d = state.dog;
@@ -797,6 +808,25 @@ function drink() {
   SFX.good();
 }
 
+function eatFood() {
+  state.food = false;
+  award(POINTS.food, 'YUM', FOOD_BOWL.x, FOOD_BOWL.y - 20);
+  SFX.great();
+}
+
+function checkBurger(d) {
+  const mouth = { x: d.x + (d.dir > 0 ? 30 : 2), y: d.y + 10 };
+  const reach = dist(mouth.x, mouth.y, BURGER.x, BURGER.y);
+  if (reach < 14) {
+    state.burger = false;
+    award(POINTS.ateBurger, 'ATE THE BURGER', BURGER.x, BURGER.y - 16);
+    banner('BAD DOG! THAT WAS DINNER', 180);
+    SFX.wipeout();
+  } else if (reach < 48 && state.tick % 60 === 0) {
+    say('sniff sniff', d.x + 16, d.y - 10);
+  }
+}
+
 function finishAction() {
   const d = state.dog;
   const { x: fx, y: fy } = dogFeet(d);
@@ -804,6 +834,7 @@ function finishAction() {
   if (d.mode === 'beg') askForPets();
   if (d.mode === 'pee') pee();
   if (d.mode === 'drink') drink();
+  if (d.mode === 'eat') eatFood();
 
   if (d.mode === 'dig') {
     state.tidyToday = false;
@@ -880,6 +911,12 @@ function updateDog() {
     d.timer = DRINK_TICKS;
     return;
   }
+  if (state.food && dist(feet.x, feet.y, FOOD_BOWL.x, FOOD_BOWL.y) < 18) {
+    d.mode = 'eat';
+    d.timer = EAT_TICKS;
+    return;
+  }
+  if (state.burger) checkBurger(d);
 
   d.sprinting = held.has('shift') && (dx !== 0 || dy !== 0);
   if (!dx && !dy) {
@@ -955,7 +992,7 @@ function updateSquirrels() {
       moveToward(s, s.x + ((s.x - dcx) / away) * 30 + jitter, s.y + ((s.y - dcy) / away) * 30 - jitter, speed);
     } else if (s.eating > 0) {
       if (--s.eating === 0) finishMunching(s);
-    } else if (s.life > 600) {
+    } else if (s.life > 600 || isNight()) {
       moveToward(s, s.home.x, s.home.y, SPEED.squirrelHome);
       if (dist(s.x, s.y, s.home.x, s.home.y) < 2) {
         s.gone = true;
@@ -1090,8 +1127,24 @@ function updatePeople() {
   state.people = state.people.filter(p => !p.gone);
 }
 
+function updateMealsAndCookouts(before) {
+  const passed = h => before < h * 60 && state.minutes >= h * 60;
+  for (const h of MEALS) {
+    if (!passed(h)) continue;
+    state.food = true;
+    banner(h < 12 ? 'BREAKFAST!' : 'DINNER TIME!');
+    SFX.good();
+  }
+  for (const [start, end] of COOKOUTS) {
+    if (passed(start)) state.burger = true;
+    if (passed(end)) state.burger = false;
+  }
+}
+
 function updateClock() {
+  const before = state.minutes;
   state.minutes += CLOCK.minutesPerTick;
+  updateMealsAndCookouts(before);
   if (state.minutes >= 24 * 60) {
     state.minutes -= 24 * 60;
     state.day++;
@@ -1130,7 +1183,15 @@ function dirt(x, y, color) {
 function updateEffects() {
   for (const f of state.floats) { f.t--; f.y -= 0.35; }
   state.floats = state.floats.filter(f => f.t > 0);
-  for (const p of state.particles) { p.t--; p.x += p.vx; p.y += p.vy; p.vy += 0.15; }
+  if (state.burger && state.tick % 10 === 0) {
+    state.particles.push({ x: BURGER.x - 4 + Math.random() * 8, y: BURGER.y - 10, vx: 0, vy: -0.6, t: 30, color: '#d8d8d8', floats: true });
+  }
+  for (const p of state.particles) {
+    p.t--;
+    p.x += p.vx;
+    p.y += p.vy;
+    if (!p.floats) p.vy += 0.15;
+  }
   state.particles = state.particles.filter(p => p.t > 0);
   for (const h of state.hearts) { h.t--; h.y -= 0.5; }
   state.hearts = state.hearts.filter(h => h.t > 0);
@@ -1333,7 +1394,7 @@ const TILE_ART = {
       px(g, x, y, 16, 2, '#6b4423');
       if (c % 3 === 0) px(g, x + 6, y, 3, 4, '#5a3a1e');
     }
-    if (MAP[r][c - 1] !== 'K') px(g, x, y, 2, 16, '#6b4423');
+    if (!'KR'.includes(MAP[r][c - 1])) px(g, x, y, 2, 16, '#6b4423');
   },
   y(g, x, y, c, r) {
     grass(g, x, y, c, r);
@@ -1347,6 +1408,15 @@ const TILE_ART = {
       const h = hash(c, r, i, 19);
       px(g, x + 3 + (h % 10), y + 4 + ((h >> 4) % 10), 1, 2, '#a08840');
     }
+  },
+  R(g, x, y, c, r) {
+    TILE_ART.K(g, x, y, c, r);
+    px(g, x + 3, y + 9, 2, 7, '#2a2a30');
+    px(g, x + 11, y + 9, 2, 7, '#2a2a30');
+    px(g, x + 1, y + 2, 14, 8, '#2a2a30');
+    px(g, x + 2, y + 3, 12, 1, '#6a6a74');
+    px(g, x + 2, y + 5, 12, 1, '#6a6a74');
+    px(g, x + 14, y + 4, 2, 2, '#8a8a94');
   },
   H: house,
   D(g, x, y, c, r) {
@@ -1425,7 +1495,7 @@ function drawDog() {
   else if (d.mode === 'pee') img = SPR.dogPee[side];
   else if (d.mode === 'walk' && (d.walk >> stride) % 2) img = SPR.dogB[side];
 
-  const bob = d.mode === 'dig' ? 2 * ((state.tick >> 2) % 2) : d.mode === 'drink' ? 2 : 0;
+  const bob = d.mode === 'dig' ? 2 * ((state.tick >> 2) % 2) : d.mode === 'drink' || d.mode === 'eat' ? 2 : 0;
   const x = Math.round(d.x);
   const y = Math.round(d.y) + bob;
   shadow(x + 4, d.y + 21, 24);
@@ -1522,6 +1592,22 @@ function drawBowl() {
   if (state.bowl.full) px(ctx, x - 4, y - 1, 3, 1, '#bfe9ff');
 }
 
+function drawFoodBowl() {
+  const { x, y } = FOOD_BOWL;
+  px(ctx, x - 8, y - 2, 16, 6, '#8a2a20');
+  px(ctx, x - 7, y - 3, 14, 2, '#d0503e');
+  px(ctx, x - 6, y - 1, 12, 2, '#4a1a14');
+  if (!state.food) return;
+  for (const [kx, ky] of [[-5, -2], [-2, -3], [1, -2], [4, -3], [-3, -1], [2, -1]]) {
+    px(ctx, x + kx, y + ky, 2, 2, '#8a5a2b');
+  }
+}
+
+function drawBurger() {
+  if (!state.burger) return;
+  sprite(SPR.burger.R, BURGER.x - 6, BURGER.y - 10);
+}
+
 function drawPackage(p) {
   px(ctx, p.x, p.y, 12, 9, '#8a5a2b');
   px(ctx, p.x + 1, p.y + 1, 10, 7, '#c8945a');
@@ -1590,6 +1676,8 @@ function draw() {
   ctx.translate(0, HUD);
   state.packages.forEach(drawPackage);
   drawBowl();
+  drawFoodBowl();
+  drawBurger();
 
   const b = state.burglar;
   const seen = state.people.filter(p => !p.hidden);
