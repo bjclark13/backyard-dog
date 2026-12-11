@@ -239,6 +239,8 @@ All the values are in `POINTS` at the top of `game.js`:
 | Bark away an unseen burglar / friend | +400 / −150 |
 | Scare a burglar off (3 barks) | +100, plus up to +300 for speed |
 | Catch a squirrel | +100 |
+| Pee with the bladder meter half full or more | +20 |
+| Drink from the water bowl | +15 |
 | Scare a squirrel off a plant it's eating | +25 |
 | Bark at a burglar | +25 |
 | Get pets from a friend (once each) | +50 |
@@ -248,6 +250,8 @@ All the values are in `POINTS` at the top of `game.js`:
 | Tidy yard: a whole day with no trampling or digging | +500 at midnight |
 | Squirrel eats a plant | −5 |
 | Trample plants / tomatoes | −10 / −20 |
+| Pee on the same spot twice (kills the grass) | −20 |
+| Pee on plants | −25 |
 | Dig a hole / dig the garden | −15 / −25 |
 | Bark at nothing 4+ times in 5s | −10 |
 | Bark at a friend | −50 each |
@@ -257,7 +261,17 @@ All the values are in `POINTS` at the top of `game.js`:
 
 **The fast-scare bonus** slides down over time. The burglar records `shownAt` when they step in, and the bonus is `300 × (1 − elapsed / 600 ticks)`. Scaring them off instantly gets the full +300, and after 10 seconds the bonus is 0. This is a **linear falloff**, a common way to reward speed without a hard cutoff.
 
-**The bark meter** (top center) shows how annoyed the household is getting. Each bark adds 12. A bark at nothing adds 6 more and a bark at a friend adds 12 more. The meter drains slowly (`BARK_METER.drain`), and above 70 it flashes red. It's a **resource meter**: the drain rate is the real rule, and it limits barking to about one every 2 seconds.
+**The bladder meter** (`PEE`, top bar) is a second resource meter, one that fills instead of draining. It fills on its own over about 2 minutes, and each drink from the bowl adds 40. That makes the bowl a trade-off: +15 now, but you'll need to go sooner. Peeing (`pee()`) looks at the tile under the dog's feet:
+
+```
+  grass or thin grass  →  y (yellowed spot)    +20 if the meter was half full or more
+  y or z (peed before) →  z (dead straw)       −20
+  plants / tomatoes    →  x (torn up)          −25
+```
+
+The game remembers where you've peed by changing the tile itself, not with a separate list. A yellowed `y` tile *is* the memory, and when it grows back to grass, the dog can use that spot again. If the meter hits 100, the dog has an accident wherever it's standing: no points, and the same grass rules apply.
+
+**The bark meter** (top bar) shows how annoyed the household is getting. Each bark adds 12. A bark at nothing adds 6 more and a bark at a friend adds 12 more. The meter drains slowly (`BARK_METER.drain`), and above 70 it flashes red. It's a **resource meter**: the drain rate is the real rule, and it limits barking to about one every 2 seconds.
 
 **The quiet bonus** is the other side of the bark meter. The meter punishes barking too much, and this rewards not barking at all. `rewardQuiet()` checks how long it's been since `lastBark`. Every 10 seconds (`QUIET.ticks`), it pays `10 × streak`, and the streak grows to 5. Any bark sets the streak back to 0. This is a **streak multiplier**: a mistake costs more than the next payout, because you also lose the climb back up. A minute of silence pays 200. Barking once at the 50-second mark costs you the +50 payouts you were about to get, plus the climb back up.
 

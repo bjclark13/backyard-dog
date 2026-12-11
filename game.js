@@ -1,7 +1,7 @@
 const TILE = 16;
 const COLS = 21;
 const ROWS = 12;
-const HUD = 16;
+const HUD = 26;
 const SCALE = 2;
 const W = COLS * TILE;
 const H = ROWS * TILE + HUD;
@@ -45,6 +45,10 @@ const POINTS = {
   fastScareBonus: 300,
   squirrelAte: -5,
   savedPlant: 25,
+  drink: 15,
+  peeRelief: 20,
+  deadGrass: -20,
+  peeOnPlants: -25,
   scaredOffUnseenFriend: -150,
   robbed: -200,
 };
@@ -55,6 +59,11 @@ const HEARING_TICKS = 180;
 const FAST_SCARE_TICKS = 600;
 const REGROW_TICKS = 1800;
 const GRASS = { thinAt: 3, muddyAt: 6 };
+const BLADDER = { fillPerTick: 100 / (60 * 120), perDrink: 40, reliefAt: 50, emptyAt: 15, warnAt: 80 };
+const PEE_TICKS = 50;
+const DRINK_TICKS = 45;
+const BOWL_REFILL_TICKS = 1800;
+const BOWL = { x: 15 * 16 + 8, y: 9 * 16 + 8 };
 const SQUIRREL_MUNCH_TICKS = 90;
 const QUIET = { ticks: 600, maxStreak: 5 };
 const FLEE_SPEEDUP = 2.5;
@@ -130,6 +139,7 @@ const DELIVERY_LEGS = [
 const ART = {
   dogA: [...DOG_BODY, '..k.k....k.k....', '..k.k....k.k....'],
   dogB: [...DOG_BODY, '..kk......kk....', '.k..k....k..k...'],
+  dogPee: [...DOG_BODY.slice(0, 9), 'kkkkkkkkkkkk....', '....k....k.k....', '....k....k.k....'],
   dogSit: [
     '................',
     '..........kkk...',
@@ -345,7 +355,7 @@ function reset() {
     bgDirty: true,
     dog: {
       x: 192, y: 140, dir: 1, mode: 'idle', timer: 0, walk: 0, sprinting: false,
-      barkCooldown: 0, barkAnim: 0, barks: [], barkMeter: 0, napTicks: 0, lastBark: 0, quietStreak: 0, lastTile: -1,
+      barkCooldown: 0, barkAnim: 0, barks: [], barkMeter: 0, napTicks: 0, lastBark: 0, quietStreak: 0, lastTile: -1, bladder: 30,
     },
     squirrels: [],
     burglar: null,
@@ -360,6 +370,7 @@ function reset() {
     legendEarned: false,
     tidyToday: true,
     wear: new Map(),
+    bowl: { full: true, refill: 0 },
     nextSquirrel: 180,
     nextBurglar: 1200,
     nextFriend: 480,
@@ -390,7 +401,7 @@ function damage(px, py, ch) {
   state.regrow.push({ c, r, t: REGROW_TICKS });
 }
 
-const HALFWAY_BACK = { x: 's', w: 'l' };
+const HALFWAY_BACK = { x: 's', w: 'l', z: 'y' };
 
 function updateRegrow() {
   for (const g of state.regrow) {
@@ -478,7 +489,7 @@ function moveToward(e, tx, ty, baseSpeed) {
   if (Math.abs(dx) > 0.5) e.dir = Math.sign(dx);
 }
 
-const PEOPLE_WALK_ON = '.hlwKGDqO';
+const PEOPLE_WALK_ON = '.hlwyzKGDqO';
 
 function feetTile(p) {
   return {
@@ -609,6 +620,7 @@ function pressKey(k) {
   if (k === 's' || k === 'p') startAction('beg', 60);
   if (k === 'd') startAction('dig', 40);
   if (k === 'n') toggleNap();
+  if (k === 'e') startPee();
 }
 
 const releaseKey = k => held.delete(k);
@@ -622,7 +634,7 @@ addEventListener('keydown', e => {
 addEventListener('keyup', e => releaseKey(e.key.toLowerCase()));
 addEventListener('blur', () => held.clear());
 
-const busy = d => d.mode === 'dig' || d.mode === 'beg';
+const busy = d => ['dig', 'beg', 'pee', 'drink'].includes(d.mode);
 
 function bark() {
   const d = state.dog;
@@ -740,16 +752,59 @@ function askForPets() {
   say('no one to pet me', cx, d.y - 10);
 }
 
+function startPee() {
+  const d = state.dog;
+  if (busy(d)) return;
+  if (d.bladder < BLADDER.emptyAt) return say('nothing to pee', d.x + 16, d.y - 10);
+  startAction('pee', PEE_TICKS);
+}
+
+function pee() {
+  const d = state.dog;
+  const relief = d.bladder >= BLADDER.reliefAt && !d.accident;
+  d.accident = false;
+  d.bladder = 0;
+  const { x, y } = dogFeet(d);
+  const t = tileAt(x, y);
+
+  if (isGarden(t) || t === 's') {
+    damage(x, y, 'x');
+    state.tidyToday = false;
+    award(POINTS.peeOnPlants, 'PEED ON PLANTS', x, d.y - 10);
+    return SFX.bad();
+  }
+  if (t === 'y' || t === 'z') {
+    damage(x, y, 'z');
+    state.tidyToday = false;
+    award(POINTS.deadGrass, 'DEAD GRASS', x, d.y - 10);
+    return SFX.bad();
+  }
+  if (t === '.' || t === 'l') damage(x, y, 'y');
+  if (relief) award(POINTS.peeRelief, 'RELIEF', x, d.y - 10);
+  else say('pee', x, d.y - 10);
+}
+
+function drink() {
+  const d = state.dog;
+  state.bowl.full = false;
+  state.bowl.refill = BOWL_REFILL_TICKS;
+  d.bladder = Math.min(100, d.bladder + BLADDER.perDrink);
+  award(POINTS.drink, 'SLURP', BOWL.x, BOWL.y - 20);
+  SFX.good();
+}
+
 function finishAction() {
   const d = state.dog;
   const { x: fx, y: fy } = dogFeet(d);
 
   if (d.mode === 'beg') askForPets();
+  if (d.mode === 'pee') pee();
+  if (d.mode === 'drink') drink();
 
   if (d.mode === 'dig') {
     state.tidyToday = false;
     const t = tileAt(fx, fy);
-    if (t === '.' || t === 'l' || t === 'w') {
+    if ('.lwyz'.includes(t)) {
       damage(fx, fy, 'h');
       award(POINTS.digGrass, 'HOLE', fx, d.y - 10);
     } else if (isGarden(t) || t === 's') {
@@ -788,6 +843,13 @@ function updateDog() {
   d.barkCooldown = Math.max(0, d.barkCooldown - 1);
   d.barkMeter = Math.max(0, d.barkMeter - BARK_METER.drain);
   rewardQuiet(d);
+  d.bladder = Math.min(100, d.bladder + BLADDER.fillPerTick);
+  if (d.bladder >= 100 && !busy(d)) {
+    d.mode = 'pee';
+    d.timer = PEE_TICKS;
+    d.accident = true;
+    say('GOTTA GO', d.x + 16, d.y - 10, '#ffe14d');
+  }
   const dx = (held.has('arrowright') ? 1 : 0) - (held.has('arrowleft') ? 1 : 0);
   const dy = (held.has('arrowdown') ? 1 : 0) - (held.has('arrowup') ? 1 : 0);
 
@@ -803,7 +865,15 @@ function updateDog() {
   if (busy(d)) {
     d.timer--;
     if (d.mode === 'dig' && state.tick % 3 === 0) dirt(d.x + 16, d.y + 22, '#6b4423');
+    if (d.mode === 'pee' && state.tick % 2 === 0) dirt(d.x + (d.dir > 0 ? 6 : 26), d.y + 18, '#ffe14d');
     if (d.timer <= 0) finishAction();
+    return;
+  }
+
+  const feet = dogFeet(d);
+  if (state.bowl.full && dist(feet.x, feet.y, BOWL.x, BOWL.y) < 18) {
+    d.mode = 'drink';
+    d.timer = DRINK_TICKS;
     return;
   }
 
@@ -1061,6 +1131,7 @@ function updateEffects() {
   for (const h of state.hearts) { h.t--; h.y -= 0.5; }
   state.hearts = state.hearts.filter(h => h.t > 0);
   for (const p of state.packages) p.t--;
+  if (!state.bowl.full && --state.bowl.refill <= 0) state.bowl.full = true;
   state.packages = state.packages.filter(p => p.t > 0);
   if (state.banner && --state.banner.t <= 0) state.banner = null;
   if (state.dog.barkAnim > 0) state.dog.barkAnim--;
@@ -1260,6 +1331,19 @@ const TILE_ART = {
     }
     if (MAP[r][c - 1] !== 'K') px(g, x, y, 2, 16, '#6b4423');
   },
+  y(g, x, y, c, r) {
+    grass(g, x, y, c, r);
+    blob(g, x + 8, y + 9, 4, '#a8b048');
+    blob(g, x + 7, y + 8, 2, '#c0b858');
+  },
+  z(g, x, y, c, r) {
+    grass(g, x, y, c, r);
+    blob(g, x + 8, y + 9, 6, '#c8b060');
+    for (let i = 0; i < 6; i++) {
+      const h = hash(c, r, i, 19);
+      px(g, x + 3 + (h % 10), y + 4 + ((h >> 4) % 10), 1, 2, '#a08840');
+    }
+  },
   H: house,
   D(g, x, y, c, r) {
     house(g, x, y, c, r);
@@ -1334,9 +1418,10 @@ function drawDog() {
   let img = SPR.dogA[side];
   if (d.mode === 'nap') img = SPR.dogNap[side];
   else if (d.mode === 'beg') img = SPR.dogSit[side];
+  else if (d.mode === 'pee') img = SPR.dogPee[side];
   else if (d.mode === 'walk' && (d.walk >> stride) % 2) img = SPR.dogB[side];
 
-  const bob = d.mode === 'dig' ? 2 * ((state.tick >> 2) % 2) : 0;
+  const bob = d.mode === 'dig' ? 2 * ((state.tick >> 2) % 2) : d.mode === 'drink' ? 2 : 0;
   const x = Math.round(d.x);
   const y = Math.round(d.y) + bob;
   shadow(x + 4, d.y + 21, 24);
@@ -1425,6 +1510,14 @@ function clockText() {
   return `${h % 12 || 12}:${String(m % 60).padStart(2, '0')}${h < 12 ? 'AM' : 'PM'}`;
 }
 
+function drawBowl() {
+  const { x, y } = BOWL;
+  px(ctx, x - 8, y - 2, 16, 6, '#6a7480');
+  px(ctx, x - 7, y - 3, 14, 2, '#c8d0d8');
+  px(ctx, x - 6, y - 1, 12, 2, state.bowl.full ? '#4dc3ff' : '#4a525c');
+  if (state.bowl.full) px(ctx, x - 4, y - 1, 3, 1, '#bfe9ff');
+}
+
 function drawPackage(p) {
   px(ctx, p.x, p.y, 12, 9, '#8a5a2b');
   px(ctx, p.x + 1, p.y + 1, 10, 7, '#c8945a');
@@ -1454,21 +1547,24 @@ function drawFloat(f) {
   ctx.globalAlpha = 1;
 }
 
+function drawMeter(label, x, value, color, warnAt) {
+  const danger = value >= warnAt;
+  const flash = danger && (state.tick >> 3) % 2;
+  const labelWidth = label.length * 8 + 6;
+  text(label, x, 15, danger ? '#ff5a5a' : '#ffffff');
+  px(ctx, x + labelWidth, 16, 64, 6, '#2a2a2a');
+  px(ctx, x + labelWidth, 16, Math.round((64 * value) / 100), 6, danger ? (flash ? '#ffffff' : '#ff5a5a') : color);
+}
+
 function drawHud() {
   px(ctx, 0, 0, W, HUD, '#0c120a');
   const scoreText = `SCORE ${state.score}`;
-  text(scoreText, 4, 4, state.score < 0 ? '#ff5a5a' : '#ffffff');
-  if (state.score >= HALO_SCORE) ctx.drawImage(SPR.halo.R, 8 + ctx.measureText(scoreText).width, 6);
+  text(scoreText, 4, 3, state.score < 0 ? '#ff5a5a' : '#ffffff');
+  if (state.score >= HALO_SCORE) ctx.drawImage(SPR.halo.R, 8 + ctx.measureText(scoreText).width, 5);
+  text(`DAY ${state.day} ${clockText()}`, W - 4, 3, '#ffe14d', 'right');
 
-  const meter = state.dog.barkMeter;
-  const danger = meter >= BARK_METER.warn;
-  const bx = W / 2 - 20;
-  text('BARK', bx - 38, 4, danger ? '#ff5a5a' : '#ffffff');
-  px(ctx, bx, 5, 64, 6, '#2a2a2a');
-  const flash = danger && (state.tick >> 3) % 2;
-  px(ctx, bx, 5, Math.round((64 * meter) / 100), 6, danger ? (flash ? '#ffffff' : '#ff5a5a') : '#8fd14f');
-
-  text(`DAY ${state.day} ${clockText()}`, W - 4, 4, '#ffe14d', 'right');
+  drawMeter('BARK', 4, state.dog.barkMeter, '#8fd14f', BARK_METER.warn);
+  drawMeter('PEE', 124, state.dog.bladder, '#ffe14d', BLADDER.warnAt);
 }
 
 function drawBanner(str) {
@@ -1489,6 +1585,7 @@ function draw() {
   ctx.save();
   ctx.translate(0, HUD);
   state.packages.forEach(drawPackage);
+  drawBowl();
 
   const b = state.burglar;
   const seen = state.people.filter(p => !p.hidden);

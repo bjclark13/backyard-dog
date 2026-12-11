@@ -74,7 +74,7 @@
     width: auto;
     height: min(
       calc(100dvh - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom)),
-      calc((100vw - 2 * var(--side) - env(safe-area-inset-left) - env(safe-area-inset-right)) * 208 / 336)
+      calc((100vw - 2 * var(--side) - env(safe-area-inset-left) - env(safe-area-inset-right)) * 218 / 336)
     );
     border-width: 3px;
     box-shadow: 0 0 0 2px #6b4423;
@@ -161,6 +161,7 @@
     <button data-key="s">SIT</button>
     <button data-key="n">NAP</button>
     <button data-key="d">DIG</button>
+    <button data-key="e">PEE</button>
   </div>
   <div class="system">
     <button class="restart" data-key="r" aria-label="Restart">R</button>
@@ -173,6 +174,7 @@
     <li><kbd>Space</kbd> / <kbd>B</kbd> bark</li>
     <li><kbd>N</kbd> nap</li>
     <li><kbd>D</kbd> dig (bad dog!)</li>
+    <li><kbd>E</kbd> pee</li>
     <li><kbd>S</kbd> / <kbd>P</kbd> sit for pets</li>
     <li><kbd>Esc</kbd> pause</li>
     <li><kbd>R</kbd> restart</li>
@@ -184,6 +186,8 @@
       <tr><td>Bark away a noise at the gate (2 barks): burglar or friend?</td><td>+400 / −150</td></tr>
       <tr><td>Scare off a burglar (3 barks), faster = more</td><td>+100 to +400</td></tr>
       <tr><td>Catch a squirrel</td><td>+100</td></tr>
+      <tr><td>Pee when you need to (meter half full or more)</td><td>+20</td></tr>
+      <tr><td>Drink from the water bowl</td><td>+15</td></tr>
       <tr><td>Scare a squirrel off a plant it's eating</td><td>+25</td></tr>
       <tr><td>Get pets from a friend</td><td>+50</td></tr>
       <tr><td>Bark at a burglar</td><td>+25</td></tr>
@@ -192,6 +196,8 @@
       <tr><td>Tidy yard: a whole day without trampling or digging</td><td>+500</td></tr>
       <tr><td>Squirrel eats a plant</td><td>−5</td></tr>
       <tr><td>Trample plants / tomatoes</td><td>−10 / −20</td></tr>
+      <tr><td>Pee on the same spot twice (kills the grass)</td><td>−20</td></tr>
+      <tr><td>Pee on plants</td><td>−25</td></tr>
       <tr><td>Dig a hole / dig the garden</td><td>−15 / −25</td></tr>
       <tr><td>Bark at nothing over and over</td><td>−10</td></tr>
       <tr><td>Bark at a friend</td><td>−50</td></tr>
