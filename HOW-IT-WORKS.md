@@ -1,4 +1,4 @@
-# Backyard Dog: how it works
+# Sadie Simulator: how it works
 
 Open `index.html` in a browser. There's no build step and nothing to install.
 
@@ -390,22 +390,6 @@ The halo and legend effects check the *current* score, so a BAD DOG takes them a
 5. Floating text, last, so it's always readable.
 
 The leaves are drawn once at startup onto their own small canvas (`canopy`) and copied each frame, like the sprites. Drawing about 2,000 single pixels every frame would be wasteful for something that never changes.
-
-## Recording a play session
-
-`recorder.js` loads before `game.js` and keeps every session in `localStorage` under `backyard-dog-log`, up to the last 10. The game calls `log(...)` at a few spots, and each event is `[tick, type, ...data]`:
-
-| Type | Data |
-|---|---|
-| `key` / `up` | the key pressed or released |
-| `pts` | points and label, for every score change |
-| `banner` | the banner text |
-| `burglar` | gate or side, door or window, sneaky? |
-| `friend` | which kind arrived |
-| `snap` | every 10s: score, clock minutes, dog mode, x, y, bark, pee, poo |
-| `reset` | the score when you pressed R |
-
-To grab it, open the browser console and run `copy(localStorage['backyard-dog-log'])`. The joystick on mobile isn't logged key by key, but the 10-second snapshots show where the dog went. In `node` tests there's no `recorder`, so `log()` checks `typeof recorder` and does nothing. (`globalThis.recorder` wouldn't work: a top-level `const` in a script is global, but it isn't a property of `window`.)
 
 ## Things to try next
 
