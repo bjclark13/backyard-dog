@@ -217,6 +217,7 @@ All the values are in `POINTS` at the top of `game.js`:
 | Get pets from a friend (once each) | +50 |
 | Get pets from a burglar | −100 |
 | Napping | +1 / 2 sec |
+| Stay quiet, every 10s without a bark | +10, +20, ... up to +50 |
 | Squirrel eats a plant | −5 |
 | Trample plants / tomatoes | −10 / −20 |
 | Dig a hole / dig the garden | −15 / −25 |
@@ -229,6 +230,8 @@ All the values are in `POINTS` at the top of `game.js`:
 **The fast-scare bonus** slides down over time. The burglar records `shownAt` when they step in, and the bonus is `300 × (1 − elapsed / 600 ticks)`. Scaring them off instantly gets the full +300, and after 10 seconds the bonus is 0. This is a **linear falloff**, a common way to reward speed without a hard cutoff.
 
 **The bark meter** (top center) shows how annoyed the household is getting. Each bark adds 12. A bark at nothing adds 6 more and a bark at a friend adds 12 more. The meter drains slowly (`BARK_METER.drain`), and above 70 it flashes red. It's a **resource meter**: the drain rate is the real rule, and it limits barking to about one every 2 seconds.
+
+**The quiet bonus** is the other side of the bark meter. The meter punishes barking too much, and this rewards not barking at all. `rewardQuiet()` checks how long it's been since `lastBark`. Every 10 seconds (`QUIET.ticks`), it pays `10 × streak`, and the streak grows to 5. Any bark sets the streak back to 0. This is a **streak multiplier**: a mistake costs more than the next payout, because you also lose the climb back up. A minute of silence pays 200. Barking once at the 50-second mark costs you the +50 payouts you were about to get, plus the climb back up.
 
 ## 13. Halo mode and winning at 10k
 

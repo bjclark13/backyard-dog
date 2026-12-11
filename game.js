@@ -29,6 +29,7 @@ const POINTS = {
   burglar: 500,
   scareBurglar: 25,
   nap: 1,
+  quietDog: 10,
   trampleGarden: -10,
   trampleTomato: -20,
   digGrass: -15,
@@ -52,6 +53,7 @@ const HEARING_TICKS = 180;
 const FAST_SCARE_TICKS = 600;
 const REGROW_TICKS = 1800;
 const SQUIRREL_MUNCH_TICKS = 90;
+const QUIET = { ticks: 600, maxStreak: 5 };
 const FLEE_SPEEDUP = 2.5;
 const NERVE = { friend: 2, burglar: 3, unseen: 2 };
 const HEARING_RANGE = 120;
@@ -324,7 +326,7 @@ function reset() {
     bgDirty: true,
     dog: {
       x: 192, y: 140, dir: 1, mode: 'idle', timer: 0, walk: 0, sprinting: false,
-      barkCooldown: 0, barkAnim: 0, barks: [], barkMeter: 0, napTicks: 0,
+      barkCooldown: 0, barkAnim: 0, barks: [], barkMeter: 0, napTicks: 0, lastBark: 0, quietStreak: 0,
     },
     squirrels: [],
     burglar: null,
@@ -499,6 +501,8 @@ function bark() {
   if (d.barkCooldown > 0 || busy(d)) return;
   if (d.mode === 'nap') d.mode = 'idle';
   d.barkCooldown = 20;
+  d.lastBark = state.tick;
+  d.quietStreak = 0;
   d.barkAnim = 12;
   SFX.bark();
 
@@ -642,10 +646,18 @@ function trample() {
   SFX.bad();
 }
 
+function rewardQuiet(d) {
+  const quietFor = state.tick - d.lastBark;
+  if (quietFor === 0 || quietFor % QUIET.ticks !== 0) return;
+  d.quietStreak = Math.min(d.quietStreak + 1, QUIET.maxStreak);
+  award(POINTS.quietDog * d.quietStreak, 'QUIET DOG', d.x + 16, d.y - 10);
+}
+
 function updateDog() {
   const d = state.dog;
   d.barkCooldown = Math.max(0, d.barkCooldown - 1);
   d.barkMeter = Math.max(0, d.barkMeter - BARK_METER.drain);
+  rewardQuiet(d);
   const dx = (held.has('arrowright') ? 1 : 0) - (held.has('arrowleft') ? 1 : 0);
   const dy = (held.has('arrowdown') ? 1 : 0) - (held.has('arrowup') ? 1 : 0);
 
