@@ -285,6 +285,7 @@ let audio;
 function beep(freq, dur = 0.08, type = 'square', vol = 0.06, slideTo = 0) {
   try {
     audio ??= new (window.AudioContext || window.webkitAudioContext)();
+    if (audio.state === 'suspended') audio.resume();
     const t = audio.currentTime;
     const osc = audio.createOscillator();
     const gain = audio.createGain();
@@ -316,6 +317,7 @@ const SFX = {
 
 let state;
 function reset() {
+  document.documentElement.classList.remove('paused');
   state = {
     score: 0,
     tick: 0,
@@ -478,20 +480,32 @@ function scareOffUnseen(p, spot) {
 const hour = () => state.minutes / 60;
 
 const held = new Set();
-addEventListener('keydown', e => {
-  const k = e.key.toLowerCase();
-  if (k.startsWith('arrow') || k === ' ') e.preventDefault();
+
+function setPaused(paused) {
+  state.paused = paused;
+  document.documentElement.classList.toggle('paused', paused);
+}
+
+function pressKey(k) {
   held.add(k);
-  if (e.repeat) return;
   if (k === 'r') return reset();
-  if (k === 'escape') state.paused = !state.paused;
+  if (k === 'escape') setPaused(!state.paused);
   if (state.paused) return;
   if (k === 'b' || k === ' ') bark();
   if (k === 's' || k === 'p') startAction('beg', 60);
   if (k === 'd') startAction('dig', 40);
   if (k === 'n') toggleNap();
+}
+
+const releaseKey = k => held.delete(k);
+
+addEventListener('keydown', e => {
+  const k = e.key.toLowerCase();
+  if (k.startsWith('arrow') || k === ' ') e.preventDefault();
+  if (e.repeat) return held.add(k);
+  pressKey(k);
 });
-addEventListener('keyup', e => held.delete(e.key.toLowerCase()));
+addEventListener('keyup', e => releaseKey(e.key.toLowerCase()));
 addEventListener('blur', () => held.clear());
 
 const busy = d => d.mode === 'dig' || d.mode === 'beg';

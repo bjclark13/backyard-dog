@@ -2,10 +2,15 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Backyard Dog</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+<script>
+  if (matchMedia('(pointer: coarse)').matches || new URLSearchParams(location.search).has('touch')) {
+    document.documentElement.classList.add('touch');
+  }
+</script>
 <style>
   body {
     margin: 0;
@@ -37,17 +42,131 @@
     padding: 0;
     list-style: none;
   }
-  kbd { color: #ffe14d; }
+  kbd { color: #ffe14d; font: inherit; }
   .scoring { max-width: 1008px; width: 100%; }
   .scoring summary { cursor: pointer; color: #ffe14d; padding: 8px 0; }
   .scoring table { border-collapse: collapse; font: inherit; color: inherit; }
   .scoring td { padding: 4px 24px 4px 0; }
   .scoring td:last-child { color: #ffe14d; white-space: nowrap; }
+
+  .pad, .buttons, .system, .rotate { display: none; }
+
+  .touch body {
+    --side: 112px;
+    height: 100dvh;
+    min-height: 0;
+    overflow: hidden;
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    justify-items: center;
+    gap: 0;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    touch-action: manipulation;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+  }
+  .touch h1, .touch .help, .touch .scoring { display: none; }
+  .touch canvas {
+    grid-column: 2;
+    grid-row: 1;
+    width: auto;
+    height: min(
+      calc(100dvh - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom)),
+      calc((100vw - 2 * var(--side) - env(safe-area-inset-left) - env(safe-area-inset-right)) * 208 / 336)
+    );
+    border-width: 3px;
+    box-shadow: 0 0 0 2px #6b4423;
+  }
+
+  .touch .pad {
+    display: block;
+    grid-column: 1;
+    grid-row: 1;
+    position: relative;
+    width: 104px;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: #0c120a;
+    border: 4px solid #6b4423;
+    box-sizing: border-box;
+    touch-action: none;
+  }
+  .knob {
+    position: absolute;
+    inset: 26px;
+    border-radius: 50%;
+    background: #3a5a32;
+    border: 3px solid #8fd14f;
+    pointer-events: none;
+  }
+  .pad.chase .knob { background: #ffe14d; border-color: #fff; }
+
+  .touch .buttons {
+    display: grid;
+    grid-column: 3;
+    grid-row: 1;
+    grid-template-columns: repeat(2, 48px);
+    gap: 8px;
+  }
+  .buttons button, .system button {
+    height: 48px;
+    padding: 0;
+    border: 3px solid #0c120a;
+    border-radius: 50%;
+    background: #6b4423;
+    color: #fff;
+    font: 8px "Press Start 2P", monospace;
+    box-shadow: 0 4px 0 #0c120a;
+    touch-action: none;
+  }
+  .buttons .bark { grid-column: span 2; height: 56px; border-radius: 28px; background: #b03a2e; font-size: 10px; }
+  button.down { transform: translateY(3px); box-shadow: 0 1px 0 #0c120a; }
+
+  .touch .system {
+    display: flex;
+    gap: 8px;
+    position: fixed;
+    bottom: max(8px, env(safe-area-inset-bottom));
+    right: max(8px, env(safe-area-inset-right));
+  }
+  .system button { width: 40px; height: 40px; }
+  .system .restart { display: none; }
+  .paused .system .restart { display: block; }
+
+  @media (orientation: portrait) {
+    .touch .rotate {
+      display: grid;
+      position: fixed;
+      inset: 0;
+      place-items: center;
+      padding: 32px;
+      text-align: center;
+      background: #1d2b1a;
+      color: #ffe14d;
+      font-size: 14px;
+      line-height: 2;
+      z-index: 1;
+    }
+  }
 </style>
 </head>
 <body>
   <h1>Backyard Dog</h1>
+  <div class="pad" id="pad"><div class="knob" id="knob"></div></div>
   <canvas id="game"></canvas>
+  <div class="buttons">
+    <button class="bark" data-key=" ">BARK</button>
+    <button data-key="s">SIT</button>
+    <button data-key="n">NAP</button>
+    <button data-key="d">DIG</button>
+  </div>
+  <div class="system">
+    <button class="restart" data-key="r" aria-label="Restart">R</button>
+    <button data-key="escape" aria-label="Pause">II</button>
+  </div>
+  <div class="rotate">Turn your phone sideways to play</div>
   <ul class="help">
     <li><kbd>Arrows</kbd> walk</li>
     <li><kbd>Shift</kbd> + arrows chase</li>
@@ -83,5 +202,6 @@
     </table>
   </details>
   <script src="game.js"></script>
+  <script src="touch.js"></script>
 </body>
 </html>
