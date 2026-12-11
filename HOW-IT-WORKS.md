@@ -231,11 +231,11 @@ Finally, a step is only taken if the feet would land on a walkable tile (`person
 
 The movement rules below apply to both critters:
 
-- **Roaming:** half the time a random spot, half the time a plant (`pickSquirrelTarget()`).
+- **Roaming:** half the time a random spot, half the time something they eat (`pickSquirrelTarget()`).
 - **Fleeing:** the point opposite the dog.
-- **Going home:** their tree, after about 10 seconds, or right away when night falls.
+- **Going home:** their tree or fence gap, after about 10 seconds, or right away when their hours end.
 
-When a squirrel reaches a plant, it sits and munches for 1.5 seconds (`eating`), and then the plant is gone. A munching squirrel holds still, so that's your best moment to catch it.
+When a critter reaches its food, it sits and munches (1.5s for squirrels, 2s for rabbits), and then the plant is gone. A munching critter holds still, so that's your best moment to catch it, especially a rabbit, which is hard to run down.
 
 ### Tower defense: holes and poop
 
