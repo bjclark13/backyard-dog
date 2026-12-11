@@ -109,6 +109,7 @@ const SOLID = 'FGHDWTNOqVR';
 
 const TREES = [{ x: YARD_X + 8, y: 22 }, { x: W - 8, y: 22 }];
 const GATE_SPOT = { x: GATE_X - 12, y: -16 };
+const SIDE_SPOT = { x: W - 4, y: 10 * TILE + 8 - 30 };
 const DOOR_SPOT = { x: GATE_X - 12, y: 146 };
 const WINDOW_SPOT = { x: 8 * TILE - 12, y: 146 };
 const NEIGHBOR_DOOR = { x: -6, y: 74 };
@@ -630,7 +631,7 @@ function scareOff(p, exit) {
 
 const unseen = () => [...state.people, state.burglar].filter(p => p?.hidden > 0 && !p.silent);
 const somethingHeard = () => unseen().length > 0;
-const cueSpot = p => ({ x: p.path[0].x + 12, y: Math.max(6, p.path[0].y + 16) });
+const cueSpot = p => ({ x: Math.min(W - 10, p.path[0].x + 12), y: Math.max(6, p.path[0].y + 16) });
 
 function scareOffUnseen(p, spot) {
   const y = spot.y + 18;
@@ -711,7 +712,7 @@ function bark() {
     hadTarget = true;
     if (++b.barked >= NERVE.burglar) {
       b.frozen = 0;
-      scareOff(b, GATE_SPOT);
+      scareOff(b, b.from);
       const elapsed = state.tick - b.shownAt;
       const bonus = Math.round(POINTS.fastScareBonus * Math.max(0, 1 - elapsed / FAST_SCARE_TICKS));
       award(POINTS.scareOffBurglar + bonus, bonus > 150 ? 'FAST SCARE' : 'RAN OFF', b.x + 12, b.y - 10);
@@ -1098,9 +1099,10 @@ function updateSquirrels() {
 
 function spawnBurglar(sneaky = false) {
   const entry = Math.random() < 0.5 ? DOOR_SPOT : WINDOW_SPOT;
-  const path = [GATE_SPOT, mid(), entry];
+  const fromSide = !sneaky && Math.random() < 0.5;
+  const path = fromSide ? [SIDE_SPOT, entry] : [GATE_SPOT, mid(), entry];
   state.burglar = {
-    ...path[0], dir: 1, frozen: 0, path, step: 1, wait: 0, barked: 0,
+    ...path[0], from: path[0], dir: fromSide ? -1 : 1, frozen: 0, path, step: 1, wait: 0, barked: 0,
     hidden: sneaky ? SNEAK_TICKS : HEARING_TICKS, silent: sneaky, cue: randomGateCue(), avoidHoles: true,
   };
   if (!sneaky) SFX[state.burglar.cue]();
@@ -1151,7 +1153,7 @@ function updateBurglar() {
     award(POINTS.burglarBlocked, 'NO WAY IN', b.x + 12, b.y - 10);
     banner('BURGLAR GAVE UP!');
     SFX.great();
-    scareOff(b, GATE_SPOT);
+    scareOff(b, b.from);
   }
 
   if (steppedInPoop(b)) {
@@ -1159,7 +1161,7 @@ function updateBurglar() {
     banner('BURGLAR STEPPED IN POOP!');
     SFX.great();
     b.frozen = 0;
-    scareOff(b, GATE_SPOT);
+    scareOff(b, b.from);
   }
 
   if (d.mode !== 'nap' && overlap(dogBox(d), personBox(b))) {
