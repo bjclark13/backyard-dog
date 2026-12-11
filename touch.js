@@ -63,3 +63,15 @@
   pad.addEventListener('pointerup', letGo);
   pad.addEventListener('pointercancel', letGo);
 }
+
+{
+  const stop = e => e.preventDefault();
+  document.addEventListener('dblclick', stop, { passive: false });
+  document.addEventListener('gesturestart', stop, { passive: false });
+  let lastTap = 0;
+  document.addEventListener('touchend', e => {
+    const now = e.timeStamp;
+    if (now - lastTap < 350) e.preventDefault();
+    lastTap = now;
+  }, { passive: false });
+}
