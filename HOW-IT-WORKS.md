@@ -331,7 +331,7 @@ All the values are in `POINTS` at the top of `game.js`:
 | Bark at nothing 4+ times in 5s | −10 |
 | Bark at a friend | −50 each |
 | Burglar gets inside | −1000 |
-| Jump on a friend | −250 |
+| Jump on a friend (head-first, moving toward them: `jumpedOn()`) | −250 |
 | Eat the burger off the grill (1 in 5: WORTH IT, +1000) | −300 |
 | **Fill the bark meter** | **BAD DOG: score to 0, or stays put if it's already below 0** |
 

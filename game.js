@@ -571,6 +571,14 @@ const isGarden = t => t === 'P' || t === 'M' || t === 'L';
 const dogFeet = d => ({ x: d.x + 16, y: d.y + 21 });
 const dogBox = d => ({ x: d.x + 4, y: d.y + 6, w: 24, h: 18 });
 const personBox = p => ({ x: p.x + 4, y: p.y + 4, w: 16, h: 28 });
+const dogHead = d => ({ x: d.x + (d.dir > 0 ? 28 : 4), y: d.y + 8 });
+
+function jumpedOn(d, p) {
+  if (d.mode !== 'walk') return false;
+  const head = dogHead(d);
+  const towardThem = (d.heading?.x ?? 0) * (p.x + 12 - (d.x + 16)) + (d.heading?.y ?? 0) * (p.y + 18 - (d.y + 12)) > 0;
+  return towardThem && head.x > p.x + 5 && head.x < p.x + 19 && head.y > p.y + 8 && head.y < p.y + 28;
+}
 const dogBlocked = (x, y) =>
   [[x + 6, y + 16], [x + 25, y + 16], [x + 6, y + 23], [x + 25, y + 23]].some(([px, py]) => SOLID.includes(tileAt(px, py)));
 
@@ -1096,6 +1104,7 @@ function updateDog() {
   }
   const dx = (held.has('arrowright') ? 1 : 0) - (held.has('arrowleft') ? 1 : 0);
   const dy = (held.has('arrowdown') ? 1 : 0) - (held.has('arrowup') ? 1 : 0);
+  d.heading = { x: dx, y: dy };
 
   if (d.mode === 'nap') {
     if (!dx && !dy) {
@@ -1530,7 +1539,7 @@ function updatePeople() {
     }
 
     const d = state.dog;
-    if (!p.touched && d.mode === 'walk' && overlap(dogBox(d), personBox(p))) {
+    if (!p.touched && jumpedOn(d, p)) {
       p.touched = true;
       scareOff(p, p.from);
       award(POINTS.jumpOnFriend, 'JUMPED ON', p.x + 12, p.y - 10);
