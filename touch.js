@@ -52,30 +52,30 @@
     STICK_KEYS.forEach(k => held.delete(k));
   }
 
-  function grab(e) {
-    e.preventDefault();
-    padPointer = e.pointerId;
-    pad.setPointerCapture(e.pointerId);
-  }
-
-  pad.addEventListener('pointerdown', e => {
-    grab(e);
-    steer(e);
-  });
+  const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
   document.addEventListener('pointerdown', e => {
     if (padPointer !== null || e.clientX > innerWidth / 2) return;
-    if (e.target.closest('button, .pad')) return;
+    if (e.target.closest('button')) return;
     if (!document.documentElement.classList.contains('touch')) return;
-    const size = pad.getBoundingClientRect().width;
-    pad.style.cssText = `position: fixed; margin: 0; left: ${e.clientX - size / 2}px; top: ${e.clientY - size / 2}px;`;
-    grab(e);
+    e.preventDefault();
+    const radius = pad.getBoundingClientRect().width / 2;
+    const room = radius * CHASE_AT + 4;
+    const cx = clamp(e.clientX, room, innerWidth - room);
+    const cy = clamp(e.clientY, room, innerHeight - room);
+    pad.style.cssText = `position: fixed; margin: 0; left: ${cx - radius}px; top: ${cy - radius}px;`;
+    padPointer = e.pointerId;
+    pad.setPointerCapture(e.pointerId);
+    steer(e);
   });
-  pad.addEventListener('pointermove', e => {
-    if (e.pointerId === padPointer) steer(e);
-  });
-  pad.addEventListener('pointerup', letGo);
-  pad.addEventListener('pointercancel', letGo);
+
+  const mine = e => e.pointerId === padPointer;
+  pad.addEventListener('pointermove', e => mine(e) && steer(e));
+  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+    pad.addEventListener(type, e => mine(e) && letGo());
+  }
+  addEventListener('blur', letGo);
+  document.addEventListener('visibilitychange', letGo);
 }
 
 {

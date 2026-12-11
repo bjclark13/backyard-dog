@@ -1052,7 +1052,7 @@ function finishAction() {
     if ('.lwyz'.includes(t)) {
       damage(fx, fy, 'h');
       award(POINTS.digGrass, 'HOLE', fx, d.y - 10);
-    } else if (isGarden(t) || t === 's') {
+    } else if (isGarden(t) || 'sx'.includes(t)) {
       damage(fx, fy, 'u', false);
       award(POINTS.digGarden, 'GARDEN', fx, d.y - 10);
     } else {
