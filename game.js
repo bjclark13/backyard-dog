@@ -287,8 +287,8 @@ const ART = {
     '............',
     '............',
     '............',
-    '....yyyy....',
-    '...yyyyyy...',
+    '....cccc....',
+    '...cccccc...',
     '...skssks...',
     '....ssss....',
     '...pppppp...',
@@ -638,40 +638,64 @@ function feetTile(p) {
   };
 }
 
-const walkable = (p, ch) => PEOPLE_WALK_ON.includes(ch) && !(ch === 'h' && p.avoidHoles && !p.fleeing);
+const TRIPS_TO_GIVE_UP = 2;
+const HOLE_DETOUR = 100;
+const walkable = ch => PEOPLE_WALK_ON.includes(ch);
 
 function personCanStand(p, x, y) {
   const here = feetTile(p);
   const there = feetTile({ x, y });
   if (here.c === there.c && here.r === there.r) return true;
-  return walkable(p, state.tiles[there.r][there.c]);
+  return walkable(state.tiles[there.r][there.c]);
 }
 
 function routeTo(p, target) {
   const start = feetTile(p);
   const goal = feetTile(target);
   const key = t => t.r * COLS + t.c;
+  const cost = new Map([[key(start), 0]]);
   const cameFrom = new Map([[key(start), null]]);
-  const queue = [start];
+  const open = [start];
 
-  while (queue.length) {
-    const cur = queue.shift();
+  while (open.length) {
+    let best = 0;
+    for (let i = 1; i < open.length; i++) if (cost.get(key(open[i])) < cost.get(key(open[best]))) best = i;
+    const cur = open.splice(best, 1)[0];
     if (key(cur) === key(goal)) break;
     for (const [dc, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
       const next = { c: cur.c + dc, r: cur.r + dr };
-      if (next.r < 0 || next.r >= ROWS || next.c < 0 || next.c >= COLS || cameFrom.has(key(next))) continue;
-      if (!walkable(p, state.tiles[next.r][next.c]) && key(next) !== key(goal)) continue;
+      if (next.r < 0 || next.r >= ROWS || next.c < 0 || next.c >= COLS) continue;
+      const ch = state.tiles[next.r][next.c];
+      const isGoal = key(next) === key(goal);
+      if (!isGoal && !walkable(ch)) continue;
+      const total = cost.get(key(cur)) + 1 + (ch === 'h' && !isGoal ? HOLE_DETOUR : 0);
+      if (total >= (cost.get(key(next)) ?? Infinity)) continue;
+      cost.set(key(next), total);
       cameFrom.set(key(next), cur);
-      queue.push(next);
+      open.push(next);
     }
   }
 
   if (!cameFrom.has(key(goal))) return null;
   const route = [target];
+  let holes = 0;
   for (let t = cameFrom.get(key(goal)); t && key(t) !== key(start); t = cameFrom.get(key(t))) {
     route.unshift(tilePoint(t.c, t.r));
+    if (state.tiles[t.r][t.c] === 'h') holes++;
   }
+  route.holes = holes;
   return route;
+}
+
+function tripped(p) {
+  if (p.fleeing) return false;
+  const f = feetTile(p);
+  const here = f.r * COLS + f.c;
+  if (state.tiles[f.r][f.c] !== 'h' || p.trippedAt === here) return false;
+  p.trippedAt = here;
+  p.trips = (p.trips ?? 0) + 1;
+  say('WHOA', p.x + 12, p.y - 20);
+  return true;
 }
 
 function steerAroundDog(p, dx, dy) {
@@ -708,17 +732,14 @@ function followPath(p, speed) {
     p.wait--;
     return false;
   }
-  const w = p.path[p.step];
-  if (!p.route || p.routeVersion !== state.mapVersion) {
-    p.route = routeTo(p, w);
-    p.routeVersion = state.mapVersion;
+  let w = p.path[p.step];
+  if (p.step < p.path.length - 1 && !w.wait && !w.drop && tileAt(w.x + PERSON_FEET.x, w.y + PERSON_FEET.y) === 'h') {
+    w = p.path[++p.step];
+    p.route = null;
   }
-  if (!p.route) {
-    if (p.avoidHoles && !p.fleeing) {
-      p.blocked = true;
-      return false;
-    }
-    p.route = [w];
+  if (!p.route || p.routeVersion !== state.mapVersion) {
+    p.route = routeTo(p, w) ?? [w];
+    p.routeVersion = state.mapVersion;
   }
   const next = p.route[0];
   walk(p, next.x, next.y, speed);
@@ -1355,7 +1376,7 @@ function spawnBurglar(sneaky = false) {
   const path = fromSide ? [SIDE_SPOT, DOOR_SPOT] : [GATE_SPOT, mid(), DOOR_SPOT];
   state.burglar = {
     ...path[0], from: path[0], dir: fromSide ? -1 : 1, frozen: 0, path, step: 1, wait: 0, barked: 0,
-    hidden: sneaky ? SNEAK_TICKS : HEARING_TICKS, silent: sneaky, cue: randomGateCue(), avoidHoles: true,
+    hidden: sneaky ? SNEAK_TICKS : HEARING_TICKS, silent: sneaky, cue: randomGateCue(),
   };
   if (!sneaky) SFX[state.burglar.cue]();
   state.nextBurglar = between(SPAWN.burglar);
@@ -1377,13 +1398,10 @@ const isGuarded = (entry, d) =>
   d.mode !== 'nap' && dist(d.x + 16, d.y + 20, entry.x + PERSON_FEET.x, entry.y + PERSON_FEET.y) < GUARD.radius;
 
 function chooseEntry(b, d) {
-  const reachable = ENTRIES.map(entry => ({ entry, route: routeTo(b, entry) })).filter(o => o.route);
-  if (!reachable.length) {
-    b.blocked = true;
-    return;
-  }
-  const open = reachable.filter(o => !isGuarded(o.entry, d));
-  const { entry } = (open.length ? open : reachable).reduce((a, o) => (o.route.length < a.route.length ? o : a));
+  const options = ENTRIES.map(entry => ({ entry, route: routeTo(b, entry), guarded: isGuarded(entry, d) })).filter(o => o.route);
+  if (!options.length) return;
+  const cost = o => (o.guarded ? 2000 : 0) + o.route.holes * 1000 + o.route.length;
+  const { entry } = options.reduce((a, o) => (cost(o) < cost(a) ? o : a));
   if (entry === b.path.at(-1)) return;
   b.path[b.path.length - 1] = entry;
   b.route = null;
@@ -1457,16 +1475,14 @@ function updateBurglar() {
     }
   }
 
-  if (b.blocked && onLastLeg(b)) {
-    b.blocked = false;
-    chooseEntry(b, d);
-  }
-  if (b.blocked) {
-    b.blocked = false;
-    award(POINTS.burglarBlocked, 'NO WAY IN', b.x + 12, b.y - 10);
-    banner('BURGLAR GAVE UP!');
-    SFX.great();
-    scareOff(b, b.from);
+  if (tripped(b)) {
+    b.frozen = 45;
+    if (b.trips >= TRIPS_TO_GIVE_UP) {
+      award(POINTS.burglarBlocked, 'TRIPPED OUT', b.x + 12, b.y - 10);
+      banner('BURGLAR GAVE UP!');
+      SFX.great();
+      scareOff(b, b.from);
+    }
   }
 
   if (steppedInPoop(b)) {
@@ -1522,13 +1538,10 @@ function updatePeople() {
     const speed = FRIENDS[p.kind].speed * boost;
     if (followPath(p, speed)) p.gone = true;
 
-    const f = feetTile(p);
-    const here = f.r * COLS + f.c;
-    if (state.tiles[f.r][f.c] === 'h' && p.trippedAt !== here) {
-      p.trippedAt = here;
+    if (tripped(p)) {
       award(POINTS.friendTripped, 'TRIPPED', p.x + 12, p.y - 10);
-      say('WHOA', p.x + 12, p.y - 20);
       SFX.bad();
+      if (p.trips >= TRIPS_TO_GIVE_UP) scareOff(p, p.from);
     }
 
     if (steppedInPoop(p)) {

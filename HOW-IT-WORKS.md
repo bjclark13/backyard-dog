@@ -245,33 +245,32 @@ When a critter reaches its food, it sits and munches (1.5s for squirrels, 2s for
 
 The dog can now change where the burglar is able to go. That's the core idea of **tower defense**: you don't fight the enemy directly, you shape the ground they walk on.
 
-**Holes are walls, but only for burglars.** `walkable(p, ch)` is the one rule for who can step where. Friends walk right over a hole (`h`) and trip (−50, once per hole), so a hole is a gamble too. It's off-limits to anyone with `avoidHoles` (only the burglar), unless they're fleeing. Both the BFS (`routeTo`) and the per-step check (`personCanStand`) ask `walkable`, so the plan and the footsteps agree.
+**Holes are speed bumps that add up.** Everyone, burglars and guests, walks around a hole when there's a way around. When there isn't, they walk through it and **trip** (`tripped()`), once per hole. A burglar stumbles for a moment, and a guest costs you −50. On the **second** trip (`TRIPS_TO_GIVE_UP`), they've had enough: a burglar gives up and leaves (+100), and a guest goes home. So the depth of a wall matters more than its length:
 
 ```
-  gate ▼                         gate ▼
-  . . G . .                      . . G . .
-  . . . . .     dig 3 holes →    . h h h .     burglar detours around
-  . . . . .                      . . . . .
-       door                           door
-
-  h h G h h
-  . . . . .     seal it off  →   routeTo() returns null → "NO WAY IN" +100
+  gate ▼                         gate ▼                          gate ▼
+  F F G G F F                    F F G G F F                     F F G G F F
+  . . . . . .    one deep →      . . h h . .     two deep →      . h h h h .
+  . . . . . .                    . . . . . .                     . . h h . .
+                                 trips once, gets through        trips twice, gives up (+100)
 ```
 
-Two details make this work:
+**Fewest holes first: Dijkstra instead of BFS.** BFS finds the route with the fewest *steps*, but now we want the fewest *holes*, then the fewest steps. `routeTo()` is **Dijkstra's algorithm**: each step costs 1, and stepping into a hole costs 100 more (`HOLE_DETOUR`). The cheapest route avoids holes whenever it can, even if it's a lot longer, and crosses as few as possible when it can't. BFS is just Dijkstra where every step costs the same. The route also reports how many holes it crosses (`route.holes`), which `chooseEntry()` uses to prefer an entry they can reach cleanly.
 
-- **Re-planning.** Every tile change bumps `state.mapVersion`. Each person remembers the version their route was planned on (`routeVersion`), and `followPath` re-runs BFS when it's out of date. So digging a hole in front of a walking burglar makes them turn.
-- **No path means give up.** When BFS can't reach the goal it returns `null`. A burglar sets `blocked`, and `updateBurglar` pays out and sends them back to the gate. Fleeing ignores holes, so they can always get out.
+Two more details:
 
-Holes cost −15 each and last 3 minutes (`HOLE_TICKS`), longer than other damage, so you can fortify and then nap. Guests come every 25–45 seconds (`SPAWN.friend`) and trip on a gate wall, so it isn't free. In a simulation, fortifying before naps cut 10-minute losses from about −11,000 to about −2,300. The gate takes just 2 holes to seal, at the two tiles just inside it. The deck can't be dug, so the side entrance can only be mined with poop.
+- **Re-planning.** Every tile change bumps `state.mapVersion`. Each person remembers the version their route was planned on (`routeVersion`), and `followPath` re-plans when it's out of date. So digging a hole in front of a walking burglar makes them turn.
+- **A hole on a wander point** makes them skip that point instead of walking into it.
 
-**Two ways in.** Every burglar can use the back door or the window (`W`, left of the door). On the last leg of their walk, `chooseEntry()` runs BFS to both and takes the shortest route that's still open. An entry counts as closed when an awake dog is guarding it (`isGuarded()`, within `GUARD.radius`) or when holes cut off every route to it. They check again every half second (`GUARD.rethinkTicks`), so if you leave the door to cover the window, they turn back toward the door.
+Holes cost −15 each and last 3 minutes (`HOLE_TICKS`), longer than other damage, so you can fortify and then nap. A two-deep wall inside the gate takes 6 holes (−90). Guests come every 25–45 seconds (`SPAWN.friend`), and they'll trip on that wall and go home, so it isn't free. The deck can't be dug, so the side entrance can only be mined with poop.
+
+**Two ways in.** Every burglar can use the back door or the window (`W`, left of the door). On the last leg of their walk, `chooseEntry()` runs BFS to both and takes the shortest route that's still open. An entry counts as worse when an awake dog is guarding it (`isGuarded()`, within `GUARD.radius`) or when every route to it crosses holes. They check again every half second (`GUARD.rethinkTicks`), so if you leave the door to cover the window, they turn back toward the door.
 
 ```
   dog guards door     → go to window
-  holes cut off window → go to door
+  holes in front of window → go to door
   both guarded        → wait at the nearer one; give up after 8s   (+50)
-  no route to either  → give up                                    (+100)
+  holes in front of both  → walk through, trip; 2 trips → give up  (+100)
 ```
 
 Checking twice a second instead of every tick is a small form of **hysteresis**. Without it, a dog standing halfway between could make a burglar flip targets 60 times a second and jitter in place. That's a classic tower-defense move too: more than one lane, so a single choke point isn't enough.
@@ -304,7 +303,7 @@ All the values are in `POINTS` at the top of `game.js`:
 | Bark away an unseen burglar / friend | +400 / −150 |
 | Scare a burglar off (3 barks) | +100, plus up to +300 for speed |
 | Burglar steps in poop | +150 |
-| Burglar blocked by holes | +100 |
+| Burglar trips in 2 holes and gives up | +100 |
 | Scare the cat back inside | +75 |
 | Catch a rabbit | +100 |
 | Catch a squirrel | +50 |
@@ -326,7 +325,7 @@ All the values are in `POINTS` at the top of `game.js`:
 | Wear grass down to mud (6 wear: 1 per walk, 2 per run, 3 per pee) | −5 |
 | Pee kills worn grass (a pee spot or a worn path) | −20 |
 | Pee or poop on plants, or pee on the deck | −25 |
-| A friend steps in poop / trips in a hole | −100 / −50 |
+| A friend steps in poop / trips in a hole (2 trips: they go home) | −100 / −50 |
 | Dig a hole / dig the garden | −15 / −25 |
 | Bark at nothing 4+ times in 5s | −10 |
 | Bark at a friend | −50 each |
