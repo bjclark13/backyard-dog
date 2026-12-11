@@ -222,7 +222,7 @@ When a squirrel reaches a plant, it sits and munches for 1.5 seconds (`eating`),
 
 The dog can now change where the burglar is able to go. That's the core idea of **tower defense**: you don't fight the enemy directly, you shape the ground they walk on.
 
-**Holes are walls, but only for burglars.** `walkable(p, ch)` is the one rule for who can step where. A hole (`h`) is fine for friends but off-limits to anyone with `avoidHoles` (only the burglar), unless they're fleeing. Both the BFS (`routeTo`) and the per-step check (`personCanStand`) ask `walkable`, so the plan and the footsteps agree.
+**Holes are walls, but only for burglars.** `walkable(p, ch)` is the one rule for who can step where. Friends walk right over a hole (`h`) and trip (−100, once per hole), so a hole is a gamble too. It's off-limits to anyone with `avoidHoles` (only the burglar), unless they're fleeing. Both the BFS (`routeTo`) and the per-step check (`personCanStand`) ask `walkable`, so the plan and the footsteps agree.
 
 ```
   gate ▼                         gate ▼
@@ -286,7 +286,7 @@ All the values are in `POINTS` at the top of `game.js`:
 | Wear grass down to mud (6 passes) | −5 |
 | Pee on the same spot twice (kills the grass) | −20 |
 | Pee or poop on plants, or pee on the deck | −25 |
-| A friend steps in poop | −100 |
+| A friend steps in poop or trips in a hole | −100 |
 | Dig a hole / dig the garden | −15 / −25 |
 | Bark at nothing 4+ times in 5s | −10 |
 | Bark at a friend | −50 each |

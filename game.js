@@ -58,6 +58,7 @@ const POINTS = {
   scaredOffUnseenFriend: -150,
   robbed: -200,
   poopOnFriend: -100,
+  friendTripped: -100,
   poopOnPlants: -25,
 };
 
@@ -1196,6 +1197,15 @@ function updatePeople() {
     const boost = p.fleeing ? FLEE_SPEEDUP : p.startled > 0 ? 2 : 1;
     const speed = FRIENDS[p.kind].speed * boost;
     if (followPath(p, speed)) p.gone = true;
+
+    const f = feetTile(p);
+    const here = f.r * COLS + f.c;
+    if (state.tiles[f.r][f.c] === 'h' && p.trippedAt !== here) {
+      p.trippedAt = here;
+      award(POINTS.friendTripped, 'TRIPPED', p.x + 12, p.y - 10);
+      say('WHOA', p.x + 12, p.y - 20);
+      SFX.bad();
+    }
 
     if (steppedInPoop(p)) {
       award(POINTS.poopOnFriend, 'STEPPED IN IT', p.x + 12, p.y - 10);
