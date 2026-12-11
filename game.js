@@ -75,7 +75,7 @@ const BOWL_REFILL_TICKS = 1800;
 const BOWL = { x: 15 * 16 + 8, y: 9 * 16 + 8 };
 const FOOD_BOWL = { x: 17 * 16 + 8, y: 9 * 16 + 8 };
 const BURGER = { x: 19 * 16 + 8, y: 9 * 16 + 2 };
-const POOP = { ticks: 60, lastsTicks: 7200, stepRadius: 8 };
+const POOP = { ticks: 60, lastsTicks: 7200, stepRadius: 8, fillPerTick: 100 / (60 * 240), perMeal: 25, readyAt: 40, warnAt: 85 };
 const EAT_TICKS = 60;
 const MEALS = [7, 18];
 const COOKOUTS = [[12, 14], [17, 19]];
@@ -373,7 +373,7 @@ function reset() {
     bgDirty: true,
     dog: {
       x: 192, y: 140, dir: 1, mode: 'idle', timer: 0, walk: 0, sprinting: false,
-      barkCooldown: 0, barkAnim: 0, barks: [], barkMeter: 0, napTicks: 0, lastBark: 0, quietStreak: 0, lastTile: -1, bladder: 30,
+      barkCooldown: 0, barkAnim: 0, barks: [], barkMeter: 0, napTicks: 0, lastBark: 0, quietStreak: 0, lastTile: -1, bladder: 30, bowels: 10,
     },
     squirrels: [],
     burglar: null,
@@ -838,11 +838,13 @@ function pee() {
 function startPoop() {
   const d = state.dog;
   if (busy(d)) return;
+  if (d.bowels < POOP.readyAt) return say('not yet', d.x + 16, d.y - 10);
   startAction('poop', POOP.ticks);
 }
 
 function poop() {
   const d = state.dog;
+  d.bowels = 0;
   const { x, y } = dogFeet(d);
   const t = tileAt(x, y);
   if (isGarden(t) || t === 's') {
@@ -874,6 +876,7 @@ function drink() {
 
 function eatFood() {
   state.food = false;
+  state.dog.bowels = Math.min(100, state.dog.bowels + POOP.perMeal);
   award(POINTS.food, 'YUM', FOOD_BOWL.x, FOOD_BOWL.y - 20);
   SFX.great();
 }
@@ -949,6 +952,12 @@ function updateDog() {
     d.timer = PEE_TICKS;
     d.accident = true;
     say('GOTTA GO', d.x + 16, d.y - 10, '#ffe14d');
+  }
+  d.bowels = Math.min(100, d.bowels + POOP.fillPerTick);
+  if (d.bowels >= 100 && !busy(d)) {
+    d.mode = 'poop';
+    d.timer = POOP.ticks;
+    say('UH OH', d.x + 16, d.y - 10, '#c8945a');
   }
   const dx = (held.has('arrowright') ? 1 : 0) - (held.has('arrowleft') ? 1 : 0);
   const dy = (held.has('arrowdown') ? 1 : 0) - (held.has('arrowup') ? 1 : 0);
@@ -1755,8 +1764,8 @@ function drawMeter(label, x, value, color, warnAt) {
   const flash = danger && (state.tick >> 3) % 2;
   const labelWidth = label.length * 8 + 6;
   text(label, x, 15, danger ? '#ff5a5a' : '#ffffff');
-  px(ctx, x + labelWidth, 16, 64, 6, '#2a2a2a');
-  px(ctx, x + labelWidth, 16, Math.round((64 * value) / 100), 6, danger ? (flash ? '#ffffff' : '#ff5a5a') : color);
+  px(ctx, x + labelWidth, 16, 56, 6, '#2a2a2a');
+  px(ctx, x + labelWidth, 16, Math.round((56 * value) / 100), 6, danger ? (flash ? '#ffffff' : '#ff5a5a') : color);
 }
 
 function drawHud() {
@@ -1767,7 +1776,17 @@ function drawHud() {
   text(`DAY ${state.day} ${clockText()}`, W - 4, 3, '#ffe14d', 'right');
 
   drawMeter('BARK', 4, state.dog.barkMeter, '#8fd14f', BARK_METER.warn);
-  drawMeter('PEE', 124, state.dog.bladder, '#ffe14d', BLADDER.warnAt);
+  drawMeter('PEE', 112, state.dog.bladder, '#ffe14d', BLADDER.warnAt);
+  drawPoopMeter(204, state.dog.bowels);
+}
+
+function drawPoopMeter(x, value) {
+  const danger = value >= POOP.warnAt;
+  const flash = danger && (state.tick >> 3) % 2;
+  const fill = Math.round((20 * value) / 100);
+  px(ctx, x, 3, 6, 20, '#2a2a2a');
+  px(ctx, x, 23 - fill, 6, fill, danger ? (flash ? '#ffffff' : '#ff5a5a') : value >= POOP.readyAt ? '#c8945a' : '#6b4a2b');
+  sprite(SPR.poop.R, x + 9, 13);
 }
 
 function drawBanner(str) {
