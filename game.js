@@ -49,11 +49,16 @@ const POINTS = {
   peeRelief: 20,
   deadGrass: -20,
   peeOnPlants: -25,
+  peeOnDeck: -25,
   mud: -5,
   food: 50,
+  poopMine: 150,
+  burglarBlocked: 100,
   ateBurger: -300,
   scaredOffUnseenFriend: -150,
   robbed: -200,
+  poopOnFriend: -100,
+  poopOnPlants: -25,
 };
 
 const BARK_METER = { perBark: 12, atNothing: 6, atFriend: 12, drain: 0.1, warn: 70 };
@@ -69,6 +74,7 @@ const BOWL_REFILL_TICKS = 1800;
 const BOWL = { x: 15 * 16 + 8, y: 9 * 16 + 8 };
 const FOOD_BOWL = { x: 17 * 16 + 8, y: 9 * 16 + 8 };
 const BURGER = { x: 19 * 16 + 8, y: 9 * 16 + 2 };
+const POOP = { ticks: 60, lastsTicks: 7200, stepRadius: 8 };
 const EAT_TICKS = 60;
 const MEALS = [7, 18];
 const COOKOUTS = [[12, 14], [17, 19]];
@@ -243,6 +249,7 @@ const ART = {
     '............',
   ],
   halo: ['.hhhhhh.', 'h......h', '.hhhhhh.'],
+  poop: ['..u...', '.uuu..', '.uddu.', 'uuuuuu', 'dddddd'],
   burger: ['.cccc.', 'cccccc', 'llllll', 'dddddd', '.cccc.'],
   heart: ['.ff.ff.', 'fffffff', 'fffffff', '.fffff.', '..fff..', '...f...'],
   wingUp: ['......ww', '....wwww', '..wwwwwa', 'wwwwwaa.', '.aaaa...'],
@@ -370,6 +377,8 @@ function reset() {
     burglar: null,
     people: [],
     packages: [],
+    poops: [],
+    mapVersion: 0,
     regrow: [],
     floats: [],
     particles: [],
@@ -402,6 +411,7 @@ function tileAt(px, py) {
 function setTile(px, py, ch) {
   state.tiles[Math.floor(py / TILE)][Math.floor(px / TILE)] = ch;
   state.bgDirty = true;
+  state.mapVersion++;
 }
 
 function damage(px, py, ch) {
@@ -423,11 +433,13 @@ function updateRegrow() {
       state.tiles[g.r][g.c] = halfway;
       if (halfway === 'l') state.wear.set(key, GRASS.thinAt);
       state.bgDirty = true;
+      state.mapVersion++;
     }
     if (g.t <= 0) {
       state.tiles[g.r][g.c] = MAP[g.r][g.c];
       state.wear.delete(key);
       state.bgDirty = true;
+      state.mapVersion++;
     }
   }
   state.regrow = state.regrow.filter(g => g.t > 0);
@@ -513,7 +525,14 @@ function feetTile(p) {
   };
 }
 
-const personCanStand = (x, y) => PEOPLE_WALK_ON.includes(tileAt(x + PERSON_FEET.x, y + PERSON_FEET.y));
+const walkable = (p, ch) => PEOPLE_WALK_ON.includes(ch) && !(ch === 'h' && p.avoidHoles && !p.fleeing);
+
+function personCanStand(p, x, y) {
+  const here = feetTile(p);
+  const there = feetTile({ x, y });
+  if (here.c === there.c && here.r === there.r) return true;
+  return walkable(p, state.tiles[there.r][there.c]);
+}
 
 function routeTo(p, target) {
   const start = feetTile(p);
@@ -528,14 +547,14 @@ function routeTo(p, target) {
     for (const [dc, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
       const next = { c: cur.c + dc, r: cur.r + dr };
       if (next.r < 0 || next.r >= ROWS || next.c < 0 || next.c >= COLS || cameFrom.has(key(next))) continue;
-      if (!PEOPLE_WALK_ON.includes(state.tiles[next.r][next.c]) && key(next) !== key(goal)) continue;
+      if (!walkable(p, state.tiles[next.r][next.c]) && key(next) !== key(goal)) continue;
       cameFrom.set(key(next), cur);
       queue.push(next);
     }
   }
 
+  if (!cameFrom.has(key(goal))) return null;
   const route = [target];
-  if (!cameFrom.has(key(goal))) return route;
   for (let t = cameFrom.get(key(goal)); t && key(t) !== key(start); t = cameFrom.get(key(t))) {
     route.unshift(tilePoint(t.c, t.r));
   }
@@ -566,8 +585,8 @@ function walk(p, tx, ty, baseSpeed) {
   let dx = (tx - p.x) / remaining;
   let dy = (ty - p.y) / remaining;
   if (p.avoidDog) [dx, dy] = steerAroundDog(p, dx, dy);
-  if (personCanStand(p.x + dx * speed, p.y)) p.x += dx * speed;
-  if (personCanStand(p.x, p.y + dy * speed)) p.y += dy * speed;
+  if (personCanStand(p, p.x + dx * speed, p.y)) p.x += dx * speed;
+  if (personCanStand(p, p.x, p.y + dy * speed)) p.y += dy * speed;
   if (Math.abs(dx) > 0.1) p.dir = Math.sign(dx);
 }
 
@@ -577,7 +596,17 @@ function followPath(p, speed) {
     return false;
   }
   const w = p.path[p.step];
-  p.route ??= routeTo(p, w);
+  if (!p.route || p.routeVersion !== state.mapVersion) {
+    p.route = routeTo(p, w);
+    p.routeVersion = state.mapVersion;
+  }
+  if (!p.route) {
+    if (p.avoidHoles && !p.fleeing) {
+      p.blocked = true;
+      return false;
+    }
+    p.route = [w];
+  }
   const next = p.route[0];
   walk(p, next.x, next.y, speed);
   if (p.x !== next.x || p.y !== next.y) return false;
@@ -636,6 +665,7 @@ function pressKey(k) {
   if (k === 'd') startAction('dig', 40);
   if (k === 'n') toggleNap();
   if (k === 'e') startPee();
+  if (k === 'o') startPoop();
 }
 
 const releaseKey = k => held.delete(k);
@@ -649,7 +679,7 @@ addEventListener('keydown', e => {
 addEventListener('keyup', e => releaseKey(e.key.toLowerCase()));
 addEventListener('blur', () => held.clear());
 
-const busy = d => ['dig', 'beg', 'pee', 'drink', 'eat'].includes(d.mode);
+const busy = d => ['dig', 'beg', 'pee', 'poop', 'drink', 'eat'].includes(d.mode);
 
 function bark() {
   const d = state.dog;
@@ -788,6 +818,10 @@ function pee() {
     award(POINTS.peeOnPlants, 'PEED ON PLANTS', x, d.y - 10);
     return SFX.bad();
   }
+  if (t === 'K') {
+    award(POINTS.peeOnDeck, 'PEED ON DECK', x, d.y - 10);
+    return SFX.bad();
+  }
   if (t === 'y' || t === 'z') {
     damage(x, y, 'z');
     state.tidyToday = false;
@@ -797,6 +831,34 @@ function pee() {
   if (t === '.' || t === 'l') damage(x, y, 'y');
   if (relief) award(POINTS.peeRelief, 'RELIEF', x, d.y - 10);
   else say('pee', x, d.y - 10);
+}
+
+function startPoop() {
+  const d = state.dog;
+  if (busy(d)) return;
+  startAction('poop', POOP.ticks);
+}
+
+function poop() {
+  const d = state.dog;
+  const { x, y } = dogFeet(d);
+  const t = tileAt(x, y);
+  if (isGarden(t) || t === 's') {
+    damage(x, y, 'x');
+    state.tidyToday = false;
+    award(POINTS.poopOnPlants, 'POOPED ON PLANTS', x, d.y - 10);
+    return SFX.bad();
+  }
+  state.poops.push({ x: d.x + (d.dir > 0 ? 4 : 22), y, t: POOP.lastsTicks });
+  say('plop', x, d.y - 10);
+}
+
+function steppedInPoop(p) {
+  const fx = p.x + PERSON_FEET.x;
+  const fy = p.y + PERSON_FEET.y;
+  const hit = state.poops.find(m => dist(fx, fy, m.x, m.y) < POOP.stepRadius);
+  if (hit) state.poops = state.poops.filter(m => m !== hit);
+  return !!hit;
 }
 
 function drink() {
@@ -833,6 +895,7 @@ function finishAction() {
 
   if (d.mode === 'beg') askForPets();
   if (d.mode === 'pee') pee();
+  if (d.mode === 'poop') poop();
   if (d.mode === 'drink') drink();
   if (d.mode === 'eat') eatFood();
 
@@ -1026,7 +1089,7 @@ function spawnBurglar(sneaky = false) {
   const path = [GATE_SPOT, mid(), DOOR_SPOT];
   state.burglar = {
     ...path[0], dir: 1, frozen: 0, path, step: 1, wait: 0, barked: 0,
-    hidden: sneaky ? SNEAK_TICKS : HEARING_TICKS, silent: sneaky, cue: randomGateCue(),
+    hidden: sneaky ? SNEAK_TICKS : HEARING_TICKS, silent: sneaky, cue: randomGateCue(), avoidHoles: true,
   };
   if (!sneaky) SFX[state.burglar.cue]();
   state.nextBurglar = 1500 + Math.random() * 900;
@@ -1069,6 +1132,22 @@ function updateBurglar() {
     }
     state.burglar = null;
     return;
+  }
+
+  if (b.blocked) {
+    b.blocked = false;
+    award(POINTS.burglarBlocked, 'NO WAY IN', b.x + 12, b.y - 10);
+    banner('BURGLAR GAVE UP!');
+    SFX.great();
+    scareOff(b, GATE_SPOT);
+  }
+
+  if (steppedInPoop(b)) {
+    award(POINTS.poopMine, 'STEPPED IN IT', b.x + 12, b.y - 10);
+    banner('BURGLAR STEPPED IN POOP!');
+    SFX.great();
+    b.frozen = 0;
+    scareOff(b, GATE_SPOT);
   }
 
   if (d.mode !== 'nap' && overlap(dogBox(d), personBox(b))) {
@@ -1115,6 +1194,13 @@ function updatePeople() {
     const boost = p.fleeing ? FLEE_SPEEDUP : p.startled > 0 ? 2 : 1;
     const speed = FRIENDS[p.kind].speed * boost;
     if (followPath(p, speed)) p.gone = true;
+
+    if (steppedInPoop(p)) {
+      award(POINTS.poopOnFriend, 'STEPPED IN IT', p.x + 12, p.y - 10);
+      say('EWW', p.x + 12, p.y - 20);
+      SFX.bad();
+      scareOff(p, FRIENDS[p.kind].exit);
+    }
 
     const d = state.dog;
     if (!p.touched && d.mode === 'walk' && overlap(dogBox(d), personBox(p))) {
@@ -1198,6 +1284,7 @@ function updateEffects() {
   for (const p of state.packages) p.t--;
   if (!state.bowl.full && --state.bowl.refill <= 0) state.bowl.full = true;
   state.packages = state.packages.filter(p => p.t > 0);
+  state.poops = state.poops.filter(m => --m.t > 0);
   if (state.banner && --state.banner.t <= 0) state.banner = null;
   if (state.dog.barkAnim > 0) state.dog.barkAnim--;
 }
@@ -1491,7 +1578,7 @@ function drawDog() {
   const stride = d.sprinting ? 2 : 3;
   let img = SPR.dogA[side];
   if (d.mode === 'nap') img = SPR.dogNap[side];
-  else if (d.mode === 'beg') img = SPR.dogSit[side];
+  else if (d.mode === 'beg' || d.mode === 'poop') img = SPR.dogSit[side];
   else if (d.mode === 'pee') img = SPR.dogPee[side];
   else if (d.mode === 'walk' && (d.walk >> stride) % 2) img = SPR.dogB[side];
 
@@ -1608,6 +1695,12 @@ function drawBurger() {
   sprite(SPR.burger.R, BURGER.x - 6, BURGER.y - 10);
 }
 
+function drawPoop(m) {
+  sprite(SPR.poop.R, m.x - 6, m.y - 8);
+  const t = state.tick + m.x;
+  px(ctx, m.x + Math.round(Math.sin(t / 9) * 6), m.y - 12 + Math.round(Math.cos(t / 7) * 3), 1, 1, '#121218');
+}
+
 function drawPackage(p) {
   px(ctx, p.x, p.y, 12, 9, '#8a5a2b');
   px(ctx, p.x + 1, p.y + 1, 10, 7, '#c8945a');
@@ -1675,6 +1768,7 @@ function draw() {
   ctx.save();
   ctx.translate(0, HUD);
   state.packages.forEach(drawPackage);
+  state.poops.forEach(drawPoop);
   drawBowl();
   drawFoodBowl();
   drawBurger();

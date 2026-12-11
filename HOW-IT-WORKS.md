@@ -214,9 +214,35 @@ Finally, a step is only taken if the feet would land on a walkable tile (`person
 
 - **Roaming:** half the time a random spot, half the time a plant (`pickSquirrelTarget()`).
 - **Fleeing:** the point opposite the dog.
-- **Going home:** their tree, after about 10 seconds.
+- **Going home:** their tree, after about 10 seconds, or right away when night falls.
 
 When a squirrel reaches a plant, it sits and munches for 1.5 seconds (`eating`), and then the plant is gone. A munching squirrel holds still, so that's your best moment to catch it.
+
+### Tower defense: holes and poop
+
+The dog can now change where the burglar is able to go. That's the core idea of **tower defense**: you don't fight the enemy directly, you shape the ground they walk on.
+
+**Holes are walls, but only for burglars.** `walkable(p, ch)` is the one rule for who can step where. A hole (`h`) is fine for friends but off-limits to anyone with `avoidHoles` (only the burglar), unless they're fleeing. Both the BFS (`routeTo`) and the per-step check (`personCanStand`) ask `walkable`, so the plan and the footsteps agree.
+
+```
+  gate ▼                         gate ▼
+  . . G . .                      . . G . .
+  . . . . .     dig 3 holes →    . h h h .     burglar detours around
+  . . . . .                      . . . . .
+       door                           door
+
+  h h G h h
+  . . . . .     seal it off  →   routeTo() returns null → "NO WAY IN" +100
+```
+
+Two details make this work:
+
+- **Re-planning.** Every tile change bumps `state.mapVersion`. Each person remembers the version their route was planned on (`routeVersion`), and `followPath` re-runs BFS when it's out of date. So digging a hole in front of a walking burglar makes them turn.
+- **No path means give up.** When BFS can't reach the goal it returns `null`. A burglar sets `blocked`, and `updateBurglar` pays out and sends them back to the gate. Fleeing ignores holes, so they can always get out.
+
+Holes cost −15 each and grow back in 30 seconds, so a wall is expensive and temporary. You build it when you hear the gate, not ahead of time.
+
+**Poop is a mine.** `poop()` drops `{x, y, t}` into `state.poops`. People don't steer around poop, so it works best on their route between the gate and the door. `steppedInPoop(p)` checks the person's feet against each poop every tick: a burglar runs off (+150), and a friend goes home to clean their shoe (−100). The same mine works on both, so where you put it is a gamble, like barking at the gate. Each poop dries up after 2 minutes (`POOP.lastsTicks`).
 
 ## 11. Collision: boxes and tile corners
 
@@ -240,6 +266,8 @@ All the values are in `POINTS` at the top of `game.js`:
 | Catch a burglar | +500 |
 | Bark away an unseen burglar / friend | +400 / −150 |
 | Scare a burglar off (3 barks) | +100, plus up to +300 for speed |
+| Burglar steps in poop | +150 |
+| Burglar blocked by holes | +100 |
 | Catch a squirrel | +100 |
 | Pee with the bladder meter half full or more | +20 |
 | Eat dinner from the food bowl | +50 |
@@ -255,7 +283,8 @@ All the values are in `POINTS` at the top of `game.js`:
 | Trample plants / tomatoes | −10 / −20 |
 | Wear grass down to mud (6 passes) | −5 |
 | Pee on the same spot twice (kills the grass) | −20 |
-| Pee on plants | −25 |
+| Pee or poop on plants, or pee on the deck | −25 |
+| A friend steps in poop | −100 |
 | Dig a hole / dig the garden | −15 / −25 |
 | Bark at nothing 4+ times in 5s | −10 |
 | Bark at a friend | −50 each |
