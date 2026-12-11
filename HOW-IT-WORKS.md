@@ -230,7 +230,7 @@ All the values are in `POINTS` at the top of `game.js`:
 
 **The bark meter** (top center) shows how annoyed the household is getting. Each bark adds 12. A bark at nothing adds 6 more and a bark at a friend adds 12 more. The meter drains slowly (`BARK_METER.drain`), and above 70 it flashes red. It's a **resource meter**: the drain rate is the real rule, and it limits barking to about one every 2 seconds.
 
-## 13. Halo mode and 100k
+## 13. Halo mode and winning at 10k
 
 `hasHalo()` is true at 1000+ points, and two lines create the whole mode:
 
@@ -241,7 +241,7 @@ const n = points > 0 && hasHalo() ? points * 2 : points;   // in award()
 
 Every movement in the game goes through `moveToward()` or the dog's own movement code. Multiplying speed in those two places makes the whole world 2× faster at once. Only gains are doubled; penalties stay the same size.
 
-At **100,000** (`isLegend()`), the dog gets flapping wings and leaves a rainbow trail, made from the same particle system as the dirt. You also get fireworks, which are 6 bursts of 24 particles fired in a circle (`fireworks()`).
+At **10,000** (`isLegend()`) you win: a "YOU WIN!" banner, and the dog gets flapping wings and leaves a rainbow trail, made from the same particle system as the dirt. You also get fireworks, which are 6 bursts of 24 particles fired in a circle (`fireworks()`).
 
 The halo and legend effects check the *current* score, so a BAD DOG takes them away.
 

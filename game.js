@@ -7,7 +7,7 @@ const W = COLS * TILE;
 const H = ROWS * TILE + HUD;
 const STEP_MS = 1000 / 60;
 const HALO_SCORE = 1000;
-const LEGEND_SCORE = 100000;
+const LEGEND_SCORE = 10000;
 const YARD_X = 5 * TILE;
 const GATE_X = 13 * TILE;
 
@@ -914,7 +914,7 @@ function update() {
   }
   if (isLegend() && !state.legendEarned) {
     state.legendEarned = true;
-    banner('LEGENDARY GOOD DOG!', 300);
+    banner('YOU WIN! LEGENDARY GOOD DOG!', 300);
     fireworks();
     SFX.angel();
     setTimeout(SFX.great, 1000);
