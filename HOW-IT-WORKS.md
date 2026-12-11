@@ -244,7 +244,7 @@ The movement rules below apply to both critters:
 
 When a critter reaches its food, it sits and munches (1.5s for squirrels, 2s for rabbits), and then the plant is gone. A munching critter holds still, so that's your best moment to catch it, especially a rabbit, which is hard to run down.
 
-### Tower defense: holes and poop
+### Tower defense: holes, pee and poop
 
 The dog can now change where the burglar is able to go. That's the core idea of **tower defense**: you don't fight the enemy directly, you shape the ground they walk on.
 
@@ -264,6 +264,7 @@ Two more details:
 
 - **Re-planning.** Every tile change bumps `state.mapVersion`. Each person remembers the version their route was planned on (`routeVersion`), and `followPath` re-plans when it's out of date. So digging a hole in front of a walking burglar makes them turn.
 - **A hole on a wander point** makes them skip that point instead of walking into it.
+- **Filling a hole.** Dig while standing on a hole and `fillHole()` puts back whatever `MAP` had there and drops its regrow timer. It's free and bumps `mapVersion` like any tile change, so everyone re-plans. Holes stop being permanent decisions: wall off the gate at night, then reopen it before the delivery driver comes.
 
 Holes cost −15 each and last 3 minutes (`HOLE_TICKS`), longer than other damage, so you can fortify and then nap. A two-deep wall inside the gate takes 6 holes (−90). Guests come every 25–45 seconds (`SPAWN.friend`), and they'll trip on that wall and go home, so it isn't free. The deck can't be dug, so the side entrance can only be mined with poop.
 
@@ -281,6 +282,8 @@ Checking twice a second instead of every tick is a small form of **hysteresis**.
 **Two ways in, too.** Half of normal burglars come through the gate. The other half come around the side of the house onto the deck at the bottom right (`SIDE_SPOT`), and their noise comes from there. Side burglars skip the walk through the yard and head straight for the door or window, so they're faster. Everyone, burglar or friend, remembers where they came from (`from`) and leaves that way when scared off. Sneaky burglars always come through the gate, because they're hiding behind a delivery. A wall of holes at the gate does nothing against a side burglar, so you can't guard both at once.
 
 **Poop is a mine.** You can only go when the `POO` meter is at least 40. It fills over 2½ minutes on its own, and each meal adds 25, so you can lay a mine about once a minute. At 100 the dog goes wherever it's standing (`UH OH`). `poop()` drops `{x, y, t}` into `state.poops`. People don't steer around poop, so it works best on their route between the gate and the door. `steppedInPoop(p)` checks the person's feet against each poop every tick: a burglar runs off (+150), and a friend goes home to clean their shoe (−100). The same mine works on both, so where you put it is a gamble, like barking at the gate. Each poop lasts 5 minutes (`POOP.lastsTicks`), so you can keep about five mines down at once. That's enough to plug the chokepoint your holes funnel burglars into.
+
+**Pee is a slow zone.** Peeing on grass leaves a puddle in `state.puddles` for a minute (`PUDDLE.lastsTicks`). A burglar whose feet are in one (`inPuddle()`) says `ew` and walks at 35% speed for 1.5 seconds after stepping out. Puddles aren't used up like poop, so they're a renewable trap paid for with the bladder meter and the water bowl. So the three traps do three jobs: holes **steer**, pee **slows**, and poop **ends** the attempt.
 
 ## 11. Collision: boxes and tile corners
 

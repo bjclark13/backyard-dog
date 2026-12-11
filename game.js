@@ -98,6 +98,7 @@ const BOWL_REFILL_TICKS = 1800;
 const BOWL = { x: 15 * 16 + 8, y: 9 * 16 + 8 };
 const FOOD_BOWL = { x: 17 * 16 + 8, y: 9 * 16 + 8 };
 const BURGER = { x: 19 * 16 + 8, y: 9 * 16 + 2 };
+const PUDDLE = { lastsTicks: 3600, radius: 12, slowTicks: 90, slowBy: 0.35 };
 const POOP = { ticks: 60, lastsTicks: 18000, stepRadius: 8, fillPerTick: 100 / (60 * 150), perMeal: 25, readyAt: 40, warnAt: 85 };
 const WORTH_IT_CHANCE = 0.2;
 const EAT_TICKS = 60;
@@ -529,6 +530,7 @@ function reset() {
     people: [],
     packages: [],
     poops: [],
+    puddles: [],
     mapVersion: 0,
     regrow: [],
     floats: [],
@@ -568,6 +570,13 @@ function setTile(px, py, ch) {
   state.tiles[Math.floor(py / TILE)][Math.floor(px / TILE)] = ch;
   state.bgDirty = true;
   state.mapVersion++;
+}
+
+function fillHole(px, py) {
+  const c = Math.floor(px / TILE);
+  const r = Math.floor(py / TILE);
+  setTile(px, py, MAP[r][c]);
+  state.regrow = state.regrow.filter(g => g.c !== c || g.r !== r);
 }
 
 function damage(px, py, ch, regrows = true) {
@@ -1033,6 +1042,7 @@ function pee() {
     award(POINTS.peeOnDeck, 'PEED ON DECK', x, d.y - 10);
     return SFX.bad();
   }
+  state.puddles.push({ x, y, t: PUDDLE.lastsTicks });
   const result = t === 'w' || t === 'z' ? (damage(x, y, 'z'), 'dead') : wear(x, y, GRASS.perPee, 'pee');
   if (result === 'dead') {
     state.tidyToday = false;
@@ -1063,6 +1073,12 @@ function poop() {
   }
   state.poops.push({ x: d.x + (d.dir > 0 ? 4 : 22), y, t: POOP.lastsTicks });
   say('plop', x, d.y - 10);
+}
+
+function inPuddle(p) {
+  const fx = p.x + PERSON_FEET.x;
+  const fy = p.y + PERSON_FEET.y;
+  return state.puddles.some(m => dist(fx, fy, m.x, m.y) < PUDDLE.radius);
 }
 
 function steppedInPoop(p) {
@@ -1118,7 +1134,10 @@ function finishAction() {
   if (d.mode === 'drink') drink();
   if (d.mode === 'eat') eatFood();
 
-  if (d.mode === 'dig') {
+  if (d.mode === 'dig' && tileAt(fx, fy) === 'h') {
+    fillHole(fx, fy);
+    say('filled', fx, d.y - 10);
+  } else if (d.mode === 'dig') {
     state.tidyToday = false;
     const t = tileAt(fx, fy);
     if ('.lwyz'.includes(t)) {
@@ -1499,9 +1518,15 @@ function updateBurglar() {
   b.avoidDog = d.mode !== 'nap' && !(b.slip > 0);
   if (!b.fleeing && b.avoidDog) guardCheck(b, d);
 
+  if (inPuddle(b)) {
+    if (!(b.slowed > 0)) say('ew', b.x + 12, b.y - 6);
+    b.slowed = PUDDLE.slowTicks;
+  } else if (b.slowed > 0) b.slowed--;
+  const pace = (b.fleeing ? FLEE_SPEEDUP : 1) * (b.slowed > 0 ? PUDDLE.slowBy : 1);
+
   if (b.frozen > 0) {
     b.frozen--;
-  } else if (followPath(b, SPEED.burglar * (b.fleeing ? FLEE_SPEEDUP : 1))) {
+  } else if (followPath(b, SPEED.burglar * pace)) {
     if (!b.fleeing) {
       award(POINTS.robbed, 'ROBBED', b.x + 12, b.y - 10);
       banner('BURGLAR GOT IN!');
@@ -1724,6 +1749,7 @@ function updateEffects() {
   if (!state.bowl.full && --state.bowl.refill <= 0) state.bowl.full = true;
   state.packages = state.packages.filter(p => p.t > 0);
   state.poops = state.poops.filter(m => --m.t > 0);
+  state.puddles = state.puddles.filter(m => --m.t > 0);
   if (state.banner && --state.banner.t <= 0) state.banner = null;
   if (state.dog.barkAnim > 0) state.dog.barkAnim--;
 }
@@ -2170,6 +2196,13 @@ function drawBurger() {
   sprite(SPR.burger.R, BURGER.x - 6, BURGER.y - 10);
 }
 
+function drawPuddle(m) {
+  ctx.globalAlpha = 0.55 * Math.min(1, m.t / 600);
+  blob(ctx, m.x, m.y, 5, '#f0e060');
+  px(ctx, m.x - 2, m.y - 2, 2, 1, '#fff8b0');
+  ctx.globalAlpha = 1;
+}
+
 function drawPoop(m) {
   sprite(SPR.poop.R, m.x - 6, m.y - 8);
   const t = state.tick + m.x;
@@ -2256,6 +2289,7 @@ function draw() {
   ctx.save();
   ctx.translate(0, HUD);
   state.packages.forEach(drawPackage);
+  state.puddles.forEach(drawPuddle);
   state.poops.forEach(drawPoop);
   drawBowl();
   drawFoodBowl();
