@@ -44,6 +44,7 @@ const POINTS = {
   scareOffBurglar: 100,
   fastScareBonus: 300,
   squirrelAte: -5,
+  savedPlant: 25,
   scaredOffUnseenFriend: -150,
   robbed: -200,
 };
@@ -870,7 +871,10 @@ function updateSquirrels() {
     const near = dist(dcx, dcy, s.x, s.y);
 
     if ((awake && near < 56) || s.scared) {
-      s.eating = 0;
+      if (s.eating > 0) {
+        s.eating = 0;
+        award(POINTS.savedPlant, 'SAVED PLANT', s.x, s.y - 18);
+      }
       const away = near || 1;
       const jitter = Math.sin(s.life / 9) * 20;
       const speed = s.scared ? SPEED.squirrelScared : SPEED.squirrelFlee;

@@ -239,6 +239,7 @@ All the values are in `POINTS` at the top of `game.js`:
 | Bark away an unseen burglar / friend | +400 / −150 |
 | Scare a burglar off (3 barks) | +100, plus up to +300 for speed |
 | Catch a squirrel | +100 |
+| Scare a squirrel off a plant it's eating | +25 |
 | Bark at a burglar | +25 |
 | Get pets from a friend (once each) | +50 |
 | Get pets from a burglar | −100 |
