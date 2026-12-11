@@ -5,7 +5,7 @@ Open `index.html` in a browser. There's no build step and nothing to install.
 ```
 backyard-dog/
 ├── index.html   page shell, CSS, controls list, loads game.js
-└── game.js      the whole game (~600 lines)
+└── game.js      the whole game
 ```
 
 ## 1. The big idea: a game loop
@@ -16,7 +16,7 @@ Every real-time game runs the same loop, about 60 times a second:
         ┌──────────────────────────────┐
         │  read input (what's held?)   │
         ▼                              │
-   update(): move things, check  ──────┤   "simulation"
+   update(): clock, move things,  ─────┤   "simulation"
    collisions, award points            │
         │                              │
         ▼                              │
@@ -37,160 +37,233 @@ draw();
 requestAnimationFrame(frame);      // browser calls us again next screen refresh
 ```
 
-This is called a **fixed timestep**. Real time builds up in `acc`, and the simulation always moves in exact 1/60-second steps. Speeds like "the dog moves 1 pixel per step" then mean the same thing on a 60Hz laptop and a 144Hz gaming monitor.
+This is called a **fixed timestep**. Real time builds up in `acc`, and the simulation always moves in exact 1/60-second steps. One step is a **tick**. The timers in the code (`HEARING_TICKS = 180`, `wait: 150`) are counted in ticks, so 60 ticks = 1 second.
 
 ## 2. Getting the 8-bit look
 
-The canvas is only **256×208 pixels**, about the resolution of an NES. CSS stretches it 3× bigger:
+The canvas is only **336×208 pixels**, about the resolution of an NES. CSS stretches it 3× bigger:
 
 ```css
-canvas { width: min(96vw, 768px); image-rendering: pixelated; }
+canvas { width: min(96vw, 1008px); image-rendering: pixelated; }
 ```
 
 `image-rendering: pixelated` tells the browser to make each pixel a sharp square when it scales up, rather than blurring it. That one line produces most of the retro look.
 
-## 3. Sprites drawn as text
+## 3. How the sprites are drawn
 
-Rather than loading image files, every character is drawn as a grid of letters in `ART`:
+There are no image files. Every character is a grid of letters in `ART`:
 
 ```js
 '.........kkkekkk',   // k = black fur, e = eye, n = nose
 '.........kkkkkkn',
 'k........gkkkkk.',   // g = gray highlight (ear)
 '.k.kkkkkkkkkkp..',   // p = pink tongue
-'..kkkkkkkkkkw...',   // w = white chest patch (very lab/pittie)
+'..kkkkkkkkkkw...',   // w = white chest patch
 ```
 
-`.` means transparent. Each letter maps to a color in `PALETTE`.
+`.` means transparent, and every other letter is a color from `PALETTE`. The process has three steps:
 
-At startup, `bake()` turns each grid into a tiny offscreen canvas, once facing right (`R`) and once mirrored (`L`). Drawing the dog each frame is then a single fast `drawImage` call, not 192 separate rectangles.
+1. **Bake.** At startup, `bake()` walks each grid and paints one 1×1 rectangle per letter onto a tiny offscreen canvas. It makes two copies: facing right (`R`) and mirrored (`L`). Mirroring just means drawing column `x` at `width - 1 - x`.
+2. **Scale.** `sprite()` draws each baked canvas at `SCALE` = 2×. That's why the dog is twice as big as the background tiles, which gives the chunky look.
+3. **Animate.** Animation means swapping grids. The dog has `dogA` and `dogB`, which differ only in the leg rows, and switches every few ticks. The wings work the same way with `wingUp` and `wingDown`.
 
-Walking animation is two frames, `dogA` and `dogB`, that differ only in leg rows. The code switches between them every few steps.
+Some sprites share rows by spreading arrays together. The delivery driver with and without the box reuse `DELIVERY_HEAD`:
 
-To change how your dog looks, edit the letters. If your dog has a gray muzzle, add a `g` near the nose.
+```js
+deliveryBox: [...DELIVERY_HEAD, '.sccccccccs.', ...],   // c = cardboard
+delivery:    [...DELIVERY_HEAD, '.s.uuuuuu.s.', ...],   // arms down
+```
+
+To change how the dog looks, edit the letters. If your dog has a gray muzzle, put a `g` near the `n`.
 
 ## 4. The yard is a tile map
 
 ```js
-const MAP = [
-  'FFFFFFFGGFFFFFFF',   // fence with gate (burglar entrance)
-  'T..............T',   // trees (squirrel homes)
-  '.PP..........PP.',   // plant beds on the sides
-  '.PP...MMMM...PP.',   // tomatoes in the middle
-  ...
-  'HHHHHHHDDHHHHHHH',   // house with back door
-];
+// Neighbor side         Our side
+  'NFFFF' + 'FFFFFFFGGFFFFFFF',   // N neighbor's house, F fence, G gate
+  'NqqqV' + 'T..............T',   // q neighbor's yard, V fence between, T trees
+  'OqqqV' + '.PP...MMMM...PP.',   // O neighbor's door, P plants, M tomatoes
+  'NFFFF' + 'HHHHHHHDDHHHHHHH',   // H our house, D back door
 ```
 
-The yard is a 16×12 grid of 16-pixel tiles. Each letter has a drawing function in `TILE_ART` built from small rectangles and dots.
+The map is a 21×12 grid of 16-pixel tiles. Each letter has a drawing function in `TILE_ART` built from rectangles and pixel circles (`blob`).
 
-Two things worth knowing:
-
-- **Pre-rendering.** The whole yard is painted once onto a hidden canvas (`bg`) and copied to the screen each frame. It's only repainted when `state.bgDirty` is true, which happens when a tile changes.
-- **The map can change.** When the dog tramples tomatoes, `setTile()` changes `M` to `x` (torn-up dirt) and flags the background dirty. Digging turns grass `.` into a hole `h`. Damage stays for the rest of the game, which is also why you can't lose points twice on the same tile.
+- **Pre-rendering.** The yard is painted once onto a hidden canvas (`bg`) and copied each frame. It's only repainted when `state.bgDirty` is true.
+- **Solid tiles.** `SOLID = 'FGHDTNOqV'` lists the tiles the dog can't enter. The neighbor's yard (`q`) is solid, which keeps the dog on our side of the fence.
+- **The map can change.** Trampling or a hungry squirrel turns `M` into `x` (torn-up dirt), and digging turns `.` into `h` (a hole).
+- **The map heals.** `damage()` changes a tile and also adds a timer to `state.regrow`. Halfway through, `x` becomes `s` (sprouts). When the timer ends, the tile goes back to whatever the original `MAP` had there. The original map never changes, so it doubles as the "how it should look" copy.
 
 ## 5. All the game's data lives in `state`
 
 ```js
 state = {
-  score, tick,
+  score, tick, day, minutes,
   tiles,              // the mutable copy of MAP
-  dog:  { x, y, dir, mode, ... },
-  squirrels: [],      // 0–2 at a time
-  burglar: null,      // or one object
-  spots: [],          // smells to sniff
-  floats: [],         // "+100" text that rises and fades
-  particles: [],      // dirt and dust
+  dog:  { x, y, dir, mode, barkMeter, ... },
+  squirrels: [],
+  burglar: null,
+  people: [],         // delivery driver, visitor, neighbor
+  packages: [], regrow: [], floats: [], hearts: [], particles: [],
 };
 ```
 
-`reset()` builds a fresh one, so restarting with R just calls `reset()`. Keeping everything in one object makes the game easy to reason about. If something looks wrong, `console.log(state)` shows the whole picture.
+`reset()` builds a fresh one, so restarting with R just calls `reset()`. If something looks wrong, `console.log(state)` shows the whole picture.
 
 ## 6. Input: held keys vs. key presses
 
-There are two kinds of input, handled in two ways:
-
 | Kind | Example | How |
 |---|---|---|
-| Continuous | arrows, Shift | `keydown` adds to the `held` Set and `keyup` removes. `updateDog()` asks `held.has('arrowleft')` every frame. |
-| One-shot | B, S, D, N | handled directly in the `keydown` listener. `e.repeat` is ignored so holding B doesn't machine-gun bark. |
+| Continuous | arrows, Shift | `keydown` adds to the `held` Set and `keyup` removes. `updateDog()` asks `held.has('arrowleft')` every tick. |
+| One-shot | Space/B, S/P, D, N, Esc | handled directly in `keydown`. `e.repeat` is ignored so holding Space doesn't machine-gun bark. |
 
 ## 7. The dog is a state machine
 
 `dog.mode` is always exactly one of these:
 
 ```
-          arrows             S / D
-  idle ◄──────────► walk ──────────► sniff / dig ──(timer runs out)──► idle
+          arrows         D, or S/P
+  idle ◄──────────► walk ──────────► dig / beg ──(timer runs out)──► idle
    │  ▲                                    (can't move while busy)
  N │  │ N or arrows
    ▼  │
-   nap   (+1 point every 2s, but you're blind to burglars)
+   nap   (+1 point every 2s, but you can't hear or catch anything)
 ```
 
-`updateDog()` starts with "what mode am I in?" and does only what that mode allows. This pattern keeps you from writing a mess of booleans like `isSniffing && !isNapping && ...`.
+`updateDog()` starts with "what mode am I in?" and does only what that mode allows.
 
-## 8. Collision: boxes and tile corners
+Modes also decide what touching means. Running into a friend while in `walk` mode is jumping on them (−100). Sitting in `beg` mode next to them asks for pets (+50). Because `beg` is a busy mode, the dog can't move while sitting, so asking for pets can never turn into a jump.
 
-**Dog vs. walls.** Before moving, `dogBlocked()` checks the four corners of the dog's *feet* against the tile map. If any corner lands on a solid tile (`F G H D T`), the move is cancelled. X and Y are checked separately, so pushing diagonally into a fence still slides you along it.
+## 8. Time passing
 
-**Dog vs. squirrel/burglar.** Each thing has a rectangle, and `overlap()` checks whether two rectangles touch. This is called AABB (axis-aligned bounding box) collision, and it's how most 2D games handle hits:
+`state.minutes` goes up by `CLOCK.minutesPerTick` (0.05) every tick. That's 3 game minutes per real second, so a full day takes 8 real minutes. Lots of rules read the clock through `hour()`:
+
+| Time | What changes |
+|---|---|
+| 8pm–6am | squirrels stop spawning, burglars come 3× as often |
+| `FRIENDS[kind].hours` | delivery 8am–9pm, visitors 9am–11pm, neighbor 7am–10pm. Guests overlap with night so a noise after dark is still a gamble |
+| dusk/dawn | `darkness()` fades a navy layer over the yard, and the neighbor's windows glow |
+
+The night layer is one semi-transparent rectangle drawn over everything in the yard. It's the cheapest lighting trick there is.
+
+## 9. Hearing before seeing
+
+New people start with `hidden = HEARING_TICKS` (3 seconds). While hidden:
+
+- They don't move and aren't drawn.
+- `drawCue()` draws sound waves and a word (`*crunch*`, `*thud*`, `*creak*`, `*rustle*`) where they'll come in.
+- Their sound plays every 45 ticks, and the dog shows a `?` over its head.
+
+**It's a gamble.** Anyone coming through the gate gets a random sound from `GATE_CUES`, so the sound tells you nothing about who it is. You have 3 seconds to decide:
+
+```
+            *rustle* at the gate
+                     │
+         ┌───────────┴────────────┐
+   bark twice (close by)     wait and see
+         │                        │
+   they leave unseen,       they step in, and you can see
+   then you find out:       who it is and react
+     burglar  +400            catch a burglar   +500
+     friend   −150            bark at a friend  −50 each
+```
+
+Two numbers make this a real choice rather than a free win. If about 1 in 3 noises is a burglar, barking at every noise averages `(400 − 2 × 150) / 3 ≈ +33`. That's barely worth it after bark meter costs, so whether to bark is a real decision. If friends only cost −50, you'd bark at every noise. Tune `scaredOffUnseenFriend` to make the gamble riskier or safer.
+
+The neighbor's door always goes `*creak*`, because that noise can only be the neighbor. Barking it away still costs −150.
+
+## 10. People: following a path
+
+The burglar and all friendly people use `followPath()`. A path is a list of waypoints, and each one can carry extra instructions:
+
+```js
+path: () => [GATE_SPOT, mid(), { ...DOOR_SPOT, wait: 60, drop: true }, mid(), GATE_SPOT]
+//            enter     wander   stop 1s at the door, leave a package     wander   leave
+```
+
+**Scaring someone off** replaces the path with a single waypoint, their exit, and makes them run 2.5× faster (`scareOff()`). Each person counts the barks aimed at them (`barked`). Friends run off at 2 barks and burglars at 3 (`NERVE`).
+
+**Squirrels** don't follow paths. They pick a target as they go:
+
+- **Roaming:** half the time a random spot, half the time a plant (`pickSquirrelTarget()`).
+- **Fleeing:** the point opposite the dog.
+- **Going home:** their tree, after about 10 seconds.
+
+When a squirrel reaches a plant, it sits and munches for 1.5 seconds (`eating`), and then the plant is gone. A munching squirrel holds still, so that's your best moment to catch it.
+
+## 11. Collision: boxes and tile corners
+
+**Dog vs. walls.** `dogBlocked()` checks the 4 corners of the dog's *feet* against the tile map. X and Y are checked separately, so pushing diagonally into a fence still slides you along it.
+
+**Dog vs. anyone.** Everyone has a rectangle (`dogBox`, `personBox`), and `overlap()` checks whether two rectangles touch. This is called AABB (axis-aligned bounding box) collision:
 
 ```js
 a.x < b.x + b.w && a.x + a.w > b.x &&   // overlap horizontally
 a.y < b.y + b.h && a.y + a.h > b.y      // and vertically
 ```
 
-## 9. Simple AI: seek and flee
+The same check means opposite things depending on who you touch: +500 for a burglar, −100 for a friend.
 
-Both NPCs use one helper, `moveToward(thing, targetX, targetY, speed)`. Behavior comes from picking a **target** each frame:
+## 12. Scoring
 
-**Squirrel**
-- Roams: walks toward a random point and picks a new one when it arrives.
-- Flees: if the dog is close, the target is the point *opposite* the dog. A sine wobble keeps it from running in a dead-straight line.
-- Goes home: after about 10 seconds it heads back to its tree and disappears.
-
-Squirrels move at 1.5, the dog walks at 1.0 and chases at 1.9. That's why you need Shift to catch one. The game's difficulty mostly comes from tuning numbers like these.
-
-**Burglar**
-- Spawns at the gate about every 25–40 seconds and walks a 2-point path to the back door.
-- A bark within range freezes the burglar for 1.5s (`frozen`) and gives +25.
-- Touch the burglar for +500. If the burglar reaches the door, you lose 200.
-
-## 10. Scoring
-
-All the point values sit in one table at the top of `game.js`. Change them there:
+All the values are in `POINTS` at the top of `game.js`:
 
 | Event | Points |
 |---|---|
 | Catch a burglar | +500 |
+| Bark away an unseen burglar / friend | +400 / −150 |
+| Scare a burglar off (3 barks) | +100, plus up to +300 for speed |
 | Catch a squirrel | +100 |
 | Bark at a burglar | +25 |
-| Sniff a smell spot (wavy lines) | +15 |
+| Get pets from a friend (once each) | +50 |
+| Get pets from a burglar | −100 |
 | Napping | +1 / 2 sec |
-| Trample plants | −10 |
-| Trample tomatoes | −20 |
-| Dig a hole | −15 |
-| Dig up the garden | −25 |
+| Squirrel eats a plant | −5 |
+| Trample plants / tomatoes | −10 / −20 |
+| Dig a hole / dig the garden | −15 / −25 |
 | Bark at nothing 4+ times in 5s | −10 |
+| Bark at a friend | −50 each |
 | Burglar gets inside | −200 |
+| Jump on a friend | −100 |
+| **Fill the bark meter** | **BAD DOG: score to 0** |
 
-At **1000** a golden halo appears over the dog's head (`HALO_SCORE`). If your score drops below 1000 again, you lose the halo. Angels have standards.
+**The fast-scare bonus** slides down over time. The burglar records `shownAt` when they step in, and the bonus is `300 × (1 − elapsed / 600 ticks)`. Scaring them off instantly gets the full +300, and after 10 seconds the bonus is 0. This is a **linear falloff**, a common way to reward speed without a hard cutoff.
 
-## 11. Sound with no audio files
+**The bark meter** (top center) shows how annoyed the household is getting. Each bark adds 12. A bark at nothing adds 6 more and a bark at a friend adds 12 more. The meter drains slowly (`BARK_METER.drain`), and above 70 it flashes red. It's a **resource meter**: the drain rate is the real rule, and it limits barking to about one every 2 seconds.
 
-`beep()` uses the Web Audio API to make a **square wave**, the same buzzy tone NES sound chips made. A bark is two quick square notes sliding down in pitch. A reward is a rising arpeggio (`tune([523, 659, 784])`, which is C-E-G). Browsers block sound until the user interacts, so the audio context is created on the first key press.
+## 13. Halo mode and 100k
 
-## 12. Draw order (who's in front?)
+`hasHalo()` is true at 1000+ points, and two lines create the whole mode:
 
-In `draw()`, the dog, squirrels and burglar are sorted by the y position of their feet before drawing. Something lower on screen is "closer to the camera" and gets drawn on top. That's how a squirrel can pass in front of or behind the dog without looking wrong.
+```js
+const pace = () => (hasHalo() ? 2 : 1);          // used by moveToward() and the dog
+const n = points > 0 && hasHalo() ? points * 2 : points;   // in award()
+```
+
+Every movement in the game goes through `moveToward()` or the dog's own movement code. Multiplying speed in those two places makes the whole world 2× faster at once. Only gains are doubled; penalties stay the same size.
+
+At **100,000** (`isLegend()`), the dog gets flapping wings and leaves a rainbow trail, made from the same particle system as the dirt. You also get fireworks, which are 6 bursts of 24 particles fired in a circle (`fireworks()`).
+
+The halo and legend effects check the *current* score, so a BAD DOG takes them away.
+
+## 14. Sound with no audio files
+
+`beep()` uses the Web Audio API to make a **square wave**, the same buzzy tone NES sound chips made. A bark is two quick notes sliding down in pitch. A reward is a rising arpeggio (`tune([523, 659, 784])`, which is C-E-G). The door creak is a sawtooth wave sliding up. Browsers block sound until you press a key, so the audio context is created on the first one.
+
+## 15. Draw order
+
+`draw()` paints in layers, back to front:
+
+1. The yard background, including the big tree's trunk.
+2. Everyone, sorted by the y position of their feet. Something lower on screen is "closer to the camera" and gets drawn on top.
+3. The big tree's leaves, drawn *over* people, so the neighbor can walk under it.
+4. The night layer.
+5. Floating text, last, so it's always readable.
+
+The leaves are drawn once at startup onto their own small canvas (`canopy`) and copied each frame, like the sprites. Drawing about 2,000 single pixels every frame would be wasteful for something that never changes.
 
 ## Things to try next
 
-These are good next steps, roughly from easiest to hardest:
-
-1. **Give the dog a name.** Add a `DOG_NAME` constant and show it in `drawHud()`.
-2. **Tune difficulty.** Change the squirrel flee speed (1.5) or the burglar walk speed (0.4).
-3. **Add a bone.** Make a sniff spot sometimes hide a bone you can dig up for points, so digging isn't always bad.
-4. **Day/night.** Draw a translucent dark rectangle over the yard that changes with `state.tick`. Burglars only come at night.
-5. **Save a high score** with `localStorage.setItem('best', state.score)`.
+1. **You come out and yell.** Add an owner sprite that walks out the back door when the bark meter goes red.
+2. **Give the dog a name.** Show it in `drawHud()`.
+3. **Add a bone.** Hide a bone somewhere in the yard that you can dig up, so digging isn't always bad.
+4. **Save a high score** with `localStorage.setItem('best', state.score)`.

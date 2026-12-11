@@ -1,17 +1,33 @@
 const TILE = 16;
-const COLS = 16;
+const COLS = 21;
 const ROWS = 12;
 const HUD = 16;
+const SCALE = 2;
 const W = COLS * TILE;
 const H = ROWS * TILE + HUD;
 const STEP_MS = 1000 / 60;
 const HALO_SCORE = 1000;
+const LEGEND_SCORE = 100000;
+const YARD_X = 5 * TILE;
+const GATE_X = 13 * TILE;
+
+const SPEED = {
+  walk: 1.6,
+  chase: 2.8,
+  squirrelRoam: 0.8,
+  squirrelFlee: 2.2,
+  squirrelScared: 2.4,
+  squirrelHome: 1.8,
+  burglar: 0.5,
+  delivery: 0.7,
+  visitor: 0.5,
+  neighbor: 0.4,
+};
 
 const POINTS = {
   squirrel: 100,
   burglar: 500,
   scareBurglar: 25,
-  goodSniff: 15,
   nap: 1,
   trampleGarden: -10,
   trampleTomato: -20,
@@ -19,32 +35,55 @@ const POINTS = {
   digGarden: -25,
   digAgain: -5,
   nuisanceBark: -10,
+  barkAtFriend: -50,
+  jumpOnFriend: -100,
+  pets: 50,
+  petsFromBurglar: -100,
+  scareOffBurglar: 100,
+  fastScareBonus: 300,
+  squirrelAte: -5,
+  scaredOffUnseenFriend: -150,
   robbed: -200,
 };
 
-// F fence, G gate, T tree, P plants, M tomatoes, H house, D back door, . grass
-const MAP = [
-  'FFFFFFFGGFFFFFFF',
-  'T..............T',
-  '................',
-  '.PP..........PP.',
-  '.PP..........PP.',
-  '.PP...MMMM...PP.',
-  '.PP...MMMM...PP.',
-  '.PP..........PP.',
-  '.PP..........PP.',
-  '................',
-  '................',
-  'HHHHHHHDDHHHHHHH',
-];
-const SOLID = 'FGHDT';
+const BARK_METER = { perBark: 12, atNothing: 6, atFriend: 12, drain: 0.1, warn: 70 };
+const CLOCK = { start: 7 * 60, minutesPerTick: 0.05 };
+const HEARING_TICKS = 180;
+const FAST_SCARE_TICKS = 600;
+const REGROW_TICKS = 1800;
+const SQUIRREL_MUNCH_TICKS = 90;
+const FLEE_SPEEDUP = 2.5;
+const NERVE = { friend: 2, burglar: 3, unseen: 2 };
+const HEARING_RANGE = 120;
 
-const TREES = [{ x: 8, y: 22 }, { x: W - 8, y: 22 }];
-const GATE_X = 8 * TILE;
+// Neighbor side: N their house, O their door, q their yard, V fence between yards.
+// Our side: F fence, G gate, T tree, P plants, M tomatoes, H house, D back door, . grass
+const MAP = [
+  'NFFFF' + 'FFFFFFFGGFFFFFFF',
+  'NqqqV' + 'T..............T',
+  'NqqqV' + '................',
+  'NqqqV' + '.PP..........PP.',
+  'NqqqV' + '.PP..........PP.',
+  'OqqqV' + '.PP...MMMM...PP.',
+  'OqqqV' + '.PP...MMMM...PP.',
+  'NqqqV' + '.PP..........PP.',
+  'NqqqV' + '.PP..........PP.',
+  'NqqqV' + '................',
+  'NqqqV' + '................',
+  'NFFFF' + 'HHHHHHHDDHHHHHHH',
+];
+const SOLID = 'FGHDTNOqV';
+
+const TREES = [{ x: YARD_X + 8, y: 22 }, { x: W - 8, y: 22 }];
+const GATE_SPOT = { x: GATE_X - 12, y: -16 };
+const DOOR_SPOT = { x: GATE_X - 12, y: 146 };
+const NEIGHBOR_DOOR = { x: -6, y: 74 };
 
 const PALETTE = {
   k: '#121218', g: '#3a3a48', w: '#f2f2f2', p: '#ff7fa0', e: '#f0dcb0', n: '#000000',
   b: '#8a5a2b', t: '#c99a6b', s: '#f0c090', y: '#e0c050', j: '#2a3a7a', h: '#ffe14d',
+  u: '#6b4a2b', c: '#c8945a', d: '#3a2816', r: '#8a3a1a', v: '#2aa198', f: '#ff8fc8',
+  l: '#3f9a40', o: '#a8c8e8', a: '#b0b0b8',
 };
 
 const DOG_BODY = [
@@ -60,9 +99,42 @@ const DOG_BODY = [
   '..kkkkkkkkkk....',
 ];
 
+const DELIVERY_HEAD = [
+  '....uuuu....',
+  '...uuuuuu...',
+  '..uuuuuuuu..',
+  '...skssks...',
+  '...ssssss...',
+  '....ssss....',
+  '..uuuuuuuu..',
+  '.uuuuuuuuuu.',
+];
+const DELIVERY_LEGS = [
+  '...uuuuuu...',
+  '...uu..uu...',
+  '...ss..ss...',
+  '...ss..ss...',
+  '..ddd..ddd..',
+  '............',
+];
+
 const ART = {
   dogA: [...DOG_BODY, '..k.k....k.k....', '..k.k....k.k....'],
   dogB: [...DOG_BODY, '..kk......kk....', '.k..k....k..k...'],
+  dogSit: [
+    '................',
+    '..........kkk...',
+    '.........kkkkk..',
+    '........kkkekkk.',
+    '........kkkkkkkn',
+    '.......gkkkkkk..',
+    '......kkkkkkp...',
+    '.....kkkkkkw....',
+    '....kkkkkkkw....',
+    '...kkkkkkkkk....',
+    '..kkkkkkkk.k....',
+    'kkkkkkkkkk.k....',
+  ],
   dogNap: [
     '................',
     '................',
@@ -105,7 +177,80 @@ const ART = {
     '..kkk..kkk..',
     '............',
   ],
+  deliveryBox: [...DELIVERY_HEAD, '.sccccccccs.', '.scccddcccs.', '.sccccccccs.', ...DELIVERY_LEGS.slice(0, 5)],
+  delivery: [...DELIVERY_HEAD, '.s.uuuuuu.s.', '.s.uuuuuu.s.', '...uuuuuu...', ...DELIVERY_LEGS.slice(0, 5)],
+  visitor: [
+    '...rrrrrr...',
+    '..rrrrrrrr..',
+    '..rssssssr..',
+    '..rskssksr..',
+    '..rssssssr..',
+    '...rssssr...',
+    '....ssss....',
+    '..vvvvvvvv..',
+    '.vvvvvvvvvv.',
+    '.svvvvvvvvs.',
+    '.s.vvvvvv.ff',
+    '...vvvvvv.ff',
+    '...jjjjjj.l.',
+    '...jj..jj...',
+    '...ss..ss...',
+    '..kkk..kkk..',
+  ],
+  neighbor: [
+    '............',
+    '...aaaaaa...',
+    '..assssssa..',
+    '..askssksa..',
+    '...ssssss...',
+    '....ssss....',
+    '..oooooooo..',
+    '.oooooooooo.',
+    '.sooooooooww',
+    '.s.oooooo.ww',
+    '...oooooo...',
+    '...oooooo...',
+    '...ss..ss...',
+    '...ss..ss...',
+    '..ddd..ddd..',
+    '............',
+  ],
   halo: ['.hhhhhh.', 'h......h', '.hhhhhh.'],
+  heart: ['.ff.ff.', 'fffffff', 'fffffff', '.fffff.', '..fff..', '...f...'],
+  wingUp: ['......ww', '....wwww', '..wwwwwa', 'wwwwwaa.', '.aaaa...'],
+  wingDown: ['wwwwwaa.', '.wwwwwww', '...wwwww', '.....www', '.......a'],
+};
+
+const RAINBOW = ['#ff5a5a', '#ffa64d', '#ffe14d', '#8fd14f', '#4dc3ff', '#b07cff'];
+
+const mid = () => ({ x: YARD_X + 16 + Math.random() * (W - YARD_X - 56), y: 70 + Math.random() * 30 });
+
+const GATE_CUES = ['crunch', 'thud', 'rustle'];
+const randomGateCue = () => GATE_CUES[Math.floor(Math.random() * GATE_CUES.length)];
+
+const FRIENDS = {
+  delivery: {
+    label: 'DELIVERY',
+    hours: [8, 21],
+    exit: GATE_SPOT,
+    speed: SPEED.delivery,
+    path: () => [GATE_SPOT, mid(), { ...DOOR_SPOT, wait: 60, drop: true }, mid(), GATE_SPOT],
+  },
+  visitor: {
+    label: 'GUEST',
+    hours: [9, 23],
+    exit: GATE_SPOT,
+    speed: SPEED.visitor,
+    path: () => [GATE_SPOT, mid(), DOOR_SPOT],
+  },
+  neighbor: {
+    label: 'NEIGHBOR',
+    cue: 'creak',
+    hours: [7, 22],
+    exit: NEIGHBOR_DOOR,
+    speed: SPEED.neighbor,
+    path: () => [NEIGHBOR_DOOR, { x: 22, y: 70 }, { x: 36, y: 24, wait: 150 }, { x: 30, y: 76, wait: 120 }, NEIGHBOR_DOOR],
+  },
 };
 
 function bake(rows, flip) {
@@ -155,10 +300,14 @@ const tune = (notes, step = 0.09) => notes.forEach((f, i) => setTimeout(() => be
 
 const SFX = {
   bark: () => { beep(320, 0.07, 'square', 0.08, 160); setTimeout(() => beep(300, 0.09, 'square', 0.08, 130), 90); },
-  sniff: () => beep(1400, 0.03, 'triangle', 0.04),
   good: () => tune([523, 659, 784]),
   great: () => tune([523, 659, 784, 1047, 784, 1047], 0.08),
   bad: () => beep(140, 0.25, 'sawtooth', 0.06, 60),
+  wipeout: () => tune([392, 330, 262, 196, 131], 0.14),
+  thud: () => beep(90, 0.12, 'square', 0.07, 60),
+  crunch: () => { beep(180, 0.04, 'triangle', 0.05); setTimeout(() => beep(160, 0.04, 'triangle', 0.05), 200); },
+  creak: () => beep(300, 0.35, 'sawtooth', 0.025, 520),
+  rustle: () => beep(1800, 0.06, 'triangle', 0.02, 1100),
   alarm: () => tune([880, 660, 880, 660], 0.12),
   angel: () => tune([784, 988, 1175, 1568, 1175, 1568, 2093], 0.12),
 };
@@ -168,20 +317,29 @@ function reset() {
   state = {
     score: 0,
     tick: 0,
+    day: 1,
+    minutes: CLOCK.start,
     paused: false,
     tiles: MAP.map(row => [...row]),
     bgDirty: true,
-    dog: { x: 120, y: 140, dir: 1, mode: 'idle', timer: 0, walk: 0, sprinting: false, barkCooldown: 0, barkAnim: 0, barks: [], napTicks: 0 },
+    dog: {
+      x: 192, y: 140, dir: 1, mode: 'idle', timer: 0, walk: 0, sprinting: false,
+      barkCooldown: 0, barkAnim: 0, barks: [], barkMeter: 0, napTicks: 0,
+    },
     squirrels: [],
     burglar: null,
-    spots: [],
+    people: [],
+    packages: [],
+    regrow: [],
     floats: [],
     particles: [],
+    hearts: [],
     banner: null,
     haloEarned: false,
+    legendEarned: false,
     nextSquirrel: 180,
     nextBurglar: 1200,
-    nextSpot: 90,
+    nextFriend: 480,
   };
 }
 
@@ -201,15 +359,47 @@ function setTile(px, py, ch) {
   state.bgDirty = true;
 }
 
-const dogBox = d => ({ x: d.x + 2, y: d.y + 3, w: 12, h: 9 });
+function damage(px, py, ch) {
+  const c = Math.floor(px / TILE);
+  const r = Math.floor(py / TILE);
+  setTile(px, py, ch);
+  state.regrow = state.regrow.filter(g => g.c !== c || g.r !== r);
+  state.regrow.push({ c, r, t: REGROW_TICKS });
+}
+
+function updateRegrow() {
+  for (const g of state.regrow) {
+    g.t--;
+    if (g.t === REGROW_TICKS / 2 && state.tiles[g.r][g.c] === 'x') {
+      state.tiles[g.r][g.c] = 's';
+      state.bgDirty = true;
+    }
+    if (g.t <= 0) {
+      state.tiles[g.r][g.c] = MAP[g.r][g.c];
+      state.bgDirty = true;
+    }
+  }
+  state.regrow = state.regrow.filter(g => g.t > 0);
+}
+
+const isGarden = t => t === 'P' || t === 'M';
+
+const dogFeet = d => ({ x: d.x + 16, y: d.y + 21 });
+const dogBox = d => ({ x: d.x + 4, y: d.y + 6, w: 24, h: 18 });
+const personBox = p => ({ x: p.x + 4, y: p.y + 4, w: 16, h: 28 });
 const dogBlocked = (x, y) =>
-  [[x + 3, y + 7], [x + 12, y + 7], [x + 3, y + 11], [x + 12, y + 11]].some(([px, py]) => SOLID.includes(tileAt(px, py)));
+  [[x + 6, y + 16], [x + 25, y + 16], [x + 6, y + 23], [x + 25, y + 23]].some(([px, py]) => SOLID.includes(tileAt(px, py)));
 
 function say(text, x, y, color = '#ffffff') {
   state.floats.push({ text, x, y, color, t: 70 });
 }
 
-function award(n, label, x, y) {
+const hasHalo = () => state.score >= HALO_SCORE;
+const isLegend = () => state.score >= LEGEND_SCORE;
+const pace = () => (hasHalo() ? 2 : 1);
+
+function award(points, label, x, y) {
+  const n = points > 0 && hasHalo() ? points * 2 : points;
   state.score += n;
   say(`${label} ${n > 0 ? '+' : ''}${n}`, x, y, n > 0 ? '#ffe14d' : '#ff5a5a');
 }
@@ -218,7 +408,18 @@ function banner(text, t = 120) {
   state.banner = { text, t };
 }
 
-function moveToward(e, tx, ty, speed) {
+function badDog(reason, x, y) {
+  state.score = 0;
+  state.dog.barkMeter = 0;
+  state.haloEarned = false;
+  state.legendEarned = false;
+  say(reason, x, y, '#ff5a5a');
+  banner('BAD DOG!', 180);
+  SFX.wipeout();
+}
+
+function moveToward(e, tx, ty, baseSpeed) {
+  const speed = baseSpeed * pace();
   const dx = tx - e.x;
   const dy = ty - e.y;
   const len = Math.hypot(dx, dy);
@@ -232,6 +433,48 @@ function moveToward(e, tx, ty, speed) {
   if (Math.abs(dx) > 0.5) e.dir = Math.sign(dx);
 }
 
+function followPath(p, speed) {
+  if (p.wait > 0) {
+    p.wait--;
+    return false;
+  }
+  const w = p.path[p.step];
+  moveToward(p, w.x, w.y, speed);
+  if (p.x !== w.x || p.y !== w.y) return false;
+  if (w.wait) p.wait = w.wait;
+  if (w.drop) dropPackage(p);
+  return ++p.step >= p.path.length;
+}
+
+function scareOff(p, exit) {
+  p.fleeing = true;
+  p.path = [exit];
+  p.step = 0;
+  p.wait = 0;
+}
+
+const unseen = () => [...state.people, state.burglar].filter(p => p?.hidden > 0);
+const somethingHeard = () => unseen().length > 0;
+const cueSpot = p => ({ x: p.path[0].x + 12, y: Math.max(6, p.path[0].y + 16) });
+
+function scareOffUnseen(p, spot) {
+  const y = spot.y + 18;
+  if (p === state.burglar) {
+    award(POINTS.scareOffBurglar + POINTS.fastScareBonus, 'BURGLAR', spot.x, y);
+    banner('IT WAS A BURGLAR!');
+    SFX.great();
+    state.burglar = null;
+    return;
+  }
+  const { label } = FRIENDS[p.kind];
+  award(POINTS.scaredOffUnseenFriend, label, spot.x, y);
+  banner(`OOPS, IT WAS THE ${label}`);
+  SFX.bad();
+  state.people = state.people.filter(other => other !== p);
+}
+
+const hour = () => state.minutes / 60;
+
 const held = new Set();
 addEventListener('keydown', e => {
   const k = e.key.toLowerCase();
@@ -239,17 +482,17 @@ addEventListener('keydown', e => {
   held.add(k);
   if (e.repeat) return;
   if (k === 'r') return reset();
-  if (k === 'p') state.paused = !state.paused;
+  if (k === 'escape') state.paused = !state.paused;
   if (state.paused) return;
-  if (k === 'b') bark();
-  if (k === 's') startAction('sniff', 45);
+  if (k === 'b' || k === ' ') bark();
+  if (k === 's' || k === 'p') startAction('beg', 60);
   if (k === 'd') startAction('dig', 40);
   if (k === 'n') toggleNap();
 });
 addEventListener('keyup', e => held.delete(e.key.toLowerCase()));
 addEventListener('blur', () => held.clear());
 
-const busy = d => d.mode === 'sniff' || d.mode === 'dig';
+const busy = d => d.mode === 'dig' || d.mode === 'beg';
 
 function bark() {
   const d = state.dog;
@@ -259,32 +502,65 @@ function bark() {
   d.barkAnim = 12;
   SFX.bark();
 
-  const cx = d.x + 8;
-  const cy = d.y + 6;
+  const cx = d.x + 16;
+  const cy = d.y + 10;
   let hadTarget = false;
+  let rude = false;
+
+  for (const p of unseen()) {
+    hadTarget = true;
+    const spot = cueSpot(p);
+    if (dist(cx, cy, spot.x, spot.y) > HEARING_RANGE) continue;
+    if (++p.barked >= NERVE.unseen) scareOffUnseen(p, spot);
+    else say('...', spot.x, spot.y + 18);
+  }
 
   const b = state.burglar;
-  if (b && dist(cx, cy, b.x + 6, b.y + 8) < 72) {
+  if (b && !b.hidden && !b.fleeing && dist(cx, cy, b.x + 12, b.y + 16) < 80) {
     hadTarget = true;
-    if (b.frozen <= 0) {
+    if (++b.barked >= NERVE.burglar) {
+      b.frozen = 0;
+      scareOff(b, GATE_SPOT);
+      const elapsed = state.tick - b.shownAt;
+      const bonus = Math.round(POINTS.fastScareBonus * Math.max(0, 1 - elapsed / FAST_SCARE_TICKS));
+      award(POINTS.scareOffBurglar + bonus, bonus > 150 ? 'FAST SCARE' : 'RAN OFF', b.x + 12, b.y - 10);
+      banner(`BURGLAR RAN OFF IN ${(elapsed / 60).toFixed(1)}s!`);
+    } else if (b.frozen <= 0) {
       b.frozen = 90;
-      award(POINTS.scareBurglar, 'SCARED', b.x + 6, b.y - 6);
+      award(POINTS.scareBurglar, 'SCARED', b.x + 12, b.y - 10);
     }
   }
+
   for (const s of state.squirrels) {
-    if (dist(cx, cy, s.x, s.y) < 64) {
+    if (dist(cx, cy, s.x, s.y) < 72) {
       hadTarget = true;
       s.scared = 60;
     }
   }
 
+  for (const p of state.people) {
+    if (p.hidden || dist(cx, cy, p.x + 12, p.y + 16) >= 80) continue;
+    hadTarget = true;
+    rude = true;
+    p.startled = 45;
+    award(POINTS.barkAtFriend, FRIENDS[p.kind].label, p.x + 12, p.y - 10);
+    if (++p.barked >= NERVE.friend && !p.fleeing) {
+      scareOff(p, FRIENDS[p.kind].exit);
+      say('SCARED OFF', p.x + 12, p.y - 22, '#ff5a5a');
+    }
+  }
+  if (rude) SFX.bad();
+
   d.barks = d.barks.filter(t => state.tick - t < 300);
   d.barks.push(state.tick);
   if (!hadTarget && d.barks.length > 3) {
-    award(POINTS.nuisanceBark, 'HUSH', cx, cy - 10);
+    award(POINTS.nuisanceBark, 'HUSH', cx, cy - 14);
     SFX.bad();
     d.barks = [];
   }
+
+  d.barkMeter += BARK_METER.perBark + (hadTarget ? 0 : BARK_METER.atNothing) + (rude ? BARK_METER.atFriend : 0);
+  if (d.barkMeter >= 100) badDog('TOO MUCH BARKING', cx, cy - 26);
 }
 
 function startAction(mode, frames) {
@@ -305,32 +581,49 @@ function toggleNap() {
   d.napTicks = 0;
 }
 
+function askForPets() {
+  const d = state.dog;
+  const cx = d.x + 16;
+  const cy = d.y + 12;
+  const inReach = p => p && !p.hidden && dist(cx, cy, p.x + 12, p.y + 16) < 52;
+
+  const friend = state.people.find(inReach);
+  if (friend) {
+    if (friend.petted) return say('already petted', cx, d.y - 10);
+    friend.petted = true;
+    award(POINTS.pets, 'PETS', friend.x + 12, friend.y - 10);
+    for (let i = 0; i < 3; i++) state.hearts.push({ x: cx - 10 + i * 8, y: d.y - 4 - i * 4, t: 60 });
+    SFX.good();
+    return;
+  }
+
+  const b = state.burglar;
+  if (inReach(b) && !b.petted) {
+    b.petted = true;
+    award(POINTS.petsFromBurglar, 'TRAITOR', b.x + 12, b.y - 10);
+    SFX.bad();
+    return;
+  }
+
+  say('no one to pet me', cx, d.y - 10);
+}
+
 function finishAction() {
   const d = state.dog;
-  const fx = d.x + 8;
-  const fy = d.y + 10;
+  const { x: fx, y: fy } = dogFeet(d);
 
-  if (d.mode === 'sniff') {
-    const i = state.spots.findIndex(s => dist(fx, fy, s.x, s.y) < 20);
-    if (i >= 0) {
-      const [spot] = state.spots.splice(i, 1);
-      award(POINTS.goodSniff, 'GOOD SMELL', spot.x, spot.y - 10);
-      SFX.good();
-    } else {
-      say('sniff...', fx, fy - 14);
-    }
-  }
+  if (d.mode === 'beg') askForPets();
 
   if (d.mode === 'dig') {
     const t = tileAt(fx, fy);
     if (t === '.') {
-      setTile(fx, fy, 'h');
-      award(POINTS.digGrass, 'HOLE', fx, fy - 14);
-    } else if (t === 'P' || t === 'M') {
-      setTile(fx, fy, 'x');
-      award(POINTS.digGarden, 'GARDEN', fx, fy - 14);
+      damage(fx, fy, 'h');
+      award(POINTS.digGrass, 'HOLE', fx, d.y - 10);
+    } else if (isGarden(t) || t === 's') {
+      damage(fx, fy, 'x');
+      award(POINTS.digGarden, 'GARDEN', fx, d.y - 10);
     } else {
-      award(POINTS.digAgain, 'DIRT', fx, fy - 14);
+      award(POINTS.digAgain, 'DIRT', fx, d.y - 10);
     }
     SFX.bad();
   }
@@ -340,30 +633,26 @@ function finishAction() {
 
 function trample() {
   const d = state.dog;
-  const fx = d.x + 8;
-  const fy = d.y + 10;
-  const t = tileAt(fx, fy);
-  if (t === 'P') {
-    setTile(fx, fy, 'x');
-    award(POINTS.trampleGarden, 'PLANTS', fx, fy - 14);
-    SFX.bad();
-  } else if (t === 'M') {
-    setTile(fx, fy, 'x');
-    award(POINTS.trampleTomato, 'TOMATOES', fx, fy - 14);
-    SFX.bad();
-  }
+  const { x: fx, y: fy } = dogFeet(d);
+  if (!isGarden(tileAt(fx, fy)) && tileAt(fx, fy) !== 's') return;
+  const tomato = MAP[Math.floor(fy / TILE)][Math.floor(fx / TILE)] === 'M';
+  damage(fx, fy, 'x');
+  if (tomato) award(POINTS.trampleTomato, 'TOMATOES', fx, d.y - 10);
+  else award(POINTS.trampleGarden, 'PLANTS', fx, d.y - 10);
+  SFX.bad();
 }
 
 function updateDog() {
   const d = state.dog;
   d.barkCooldown = Math.max(0, d.barkCooldown - 1);
+  d.barkMeter = Math.max(0, d.barkMeter - BARK_METER.drain);
   const dx = (held.has('arrowright') ? 1 : 0) - (held.has('arrowleft') ? 1 : 0);
   const dy = (held.has('arrowdown') ? 1 : 0) - (held.has('arrowup') ? 1 : 0);
 
   if (d.mode === 'nap') {
     if (!dx && !dy) {
       d.napTicks++;
-      if (d.napTicks % 120 === 0) award(POINTS.nap, 'Zzz', d.x + 12, d.y + 2);
+      if (d.napTicks % 120 === 0) award(POINTS.nap, 'Zzz', d.x + 24, d.y);
       return;
     }
     d.mode = 'idle';
@@ -371,8 +660,7 @@ function updateDog() {
 
   if (busy(d)) {
     d.timer--;
-    if (d.mode === 'sniff' && d.timer % 12 === 0) SFX.sniff();
-    if (d.mode === 'dig' && state.tick % 3 === 0) dirt(d.x + 8, d.y + 11, '#6b4423');
+    if (d.mode === 'dig' && state.tick % 3 === 0) dirt(d.x + 16, d.y + 22, '#6b4423');
     if (d.timer <= 0) finishAction();
     return;
   }
@@ -383,7 +671,7 @@ function updateDog() {
     return;
   }
 
-  const speed = d.sprinting ? 1.9 : 1;
+  const speed = (d.sprinting ? SPEED.chase : SPEED.walk) * pace();
   const len = Math.hypot(dx, dy);
   const mx = (dx / len) * speed;
   const my = (dy / len) * speed;
@@ -392,56 +680,85 @@ function updateDog() {
   if (dx) d.dir = dx;
   d.mode = 'walk';
   d.walk++;
-  if (d.sprinting && state.tick % 5 === 0) dirt(d.x + (d.dir > 0 ? 2 : 14), d.y + 11, '#c8d8a0');
+  if (isLegend() && state.tick % 2 === 0) {
+    dirt(d.x + (d.dir > 0 ? 2 : 30), d.y + 10 + Math.random() * 8, RAINBOW[(state.tick >> 1) % RAINBOW.length]);
+  } else if (d.sprinting && state.tick % 4 === 0) {
+    dirt(d.x + (d.dir > 0 ? 4 : 28), d.y + 22, '#c8d8a0');
+  }
   trample();
 }
 
 function randomYardPoint() {
-  return { x: 24 + Math.random() * (W - 48), y: 30 + Math.random() * 130 };
+  return { x: YARD_X + 24 + Math.random() * (W - YARD_X - 48), y: 30 + Math.random() * 130 };
+}
+
+function pickSquirrelTarget(s) {
+  const garden = [];
+  state.tiles.forEach((row, r) => row.forEach((ch, c) => {
+    if (isGarden(ch)) garden.push({ x: c * TILE + 8, y: r * TILE + 8 });
+  }));
+  const goForFood = garden.length && Math.random() < 0.5;
+  const p = goForFood ? garden[Math.floor(Math.random() * garden.length)] : randomYardPoint();
+  s.tx = p.x;
+  s.ty = p.y;
 }
 
 function spawnSquirrel() {
   const home = TREES[Math.floor(Math.random() * TREES.length)];
-  const target = randomYardPoint();
-  state.squirrels.push({ x: home.x, y: home.y, home, dir: 1, life: 0, scared: 0, tx: target.x, ty: target.y });
+  const s = { x: home.x, y: home.y, home, dir: 1, life: 0, scared: 0, eating: 0 };
+  pickSquirrelTarget(s);
+  state.squirrels.push(s);
+}
+
+function finishMunching(s) {
+  if (!isGarden(tileAt(s.x, s.y))) return;
+  damage(s.x, s.y, 'x');
+  award(POINTS.squirrelAte, 'MUNCHED', s.x, s.y - 18);
 }
 
 function updateSquirrels() {
   const d = state.dog;
   const awake = d.mode !== 'nap';
-  const dcx = d.x + 8;
-  const dcy = d.y + 8;
+  const dcx = d.x + 16;
+  const dcy = d.y + 14;
 
   for (const s of state.squirrels) {
     s.life++;
     s.scared = Math.max(0, s.scared - 1);
     const near = dist(dcx, dcy, s.x, s.y);
 
-    if ((awake && near < 44) || s.scared) {
+    if ((awake && near < 56) || s.scared) {
+      s.eating = 0;
       const away = near || 1;
       const jitter = Math.sin(s.life / 9) * 20;
-      moveToward(s, s.x + ((s.x - dcx) / away) * 30 + jitter, s.y + ((s.y - dcy) / away) * 30 - jitter, s.scared ? 1.7 : 1.5);
+      const speed = s.scared ? SPEED.squirrelScared : SPEED.squirrelFlee;
+      moveToward(s, s.x + ((s.x - dcx) / away) * 30 + jitter, s.y + ((s.y - dcy) / away) * 30 - jitter, speed);
+    } else if (s.eating > 0) {
+      if (--s.eating === 0) finishMunching(s);
     } else if (s.life > 600) {
-      moveToward(s, s.home.x, s.home.y, 1.3);
+      moveToward(s, s.home.x, s.home.y, SPEED.squirrelHome);
       if (dist(s.x, s.y, s.home.x, s.home.y) < 2) {
         s.gone = true;
-        say('got away', s.x + (s.home.x < W / 2 ? 20 : -20), s.y + 4);
+        say('got away', s.x + (s.home.x < W / 2 ? 30 : -30), s.y + 6);
       }
     } else {
       if (dist(s.x, s.y, s.tx, s.ty) < 3) {
-        const next = randomYardPoint();
-        s.tx = next.x;
-        s.ty = next.y;
+        if (isGarden(tileAt(s.x, s.y))) {
+          s.eating = SQUIRREL_MUNCH_TICKS;
+          say('munch', s.x, s.y - 18);
+        }
+        pickSquirrelTarget(s);
+      } else {
+        moveToward(s, s.tx, s.ty, SPEED.squirrelRoam);
       }
-      moveToward(s, s.tx, s.ty, 0.7);
     }
 
-    s.x = clamp(s.x, 4, W - 4);
-    s.y = clamp(s.y, 20, ROWS * TILE - 20);
+    s.x = clamp(s.x, YARD_X + 8, W - 8);
+    s.y = clamp(s.y, 20, ROWS * TILE - 24);
 
-    if (!s.gone && awake && overlap(dogBox(d), { x: s.x - 4, y: s.y - 3, w: 8, h: 6 })) {
+    if (!s.gone && awake && overlap(dogBox(d), { x: s.x - 7, y: s.y - 5, w: 14, h: 11 })) {
       s.gone = true;
-      award(POINTS.squirrel, 'SQUIRREL', s.x, s.y - 12);
+      award(POINTS.squirrel, 'SQUIRREL', s.x, s.y - 18);
       SFX.great();
     }
   }
@@ -449,19 +766,9 @@ function updateSquirrels() {
 }
 
 function spawnBurglar() {
-  state.burglar = {
-    x: GATE_X - 6,
-    y: -4,
-    dir: 1,
-    frozen: 0,
-    step: 0,
-    path: [
-      { x: 30 + Math.random() * (W - 72), y: 88 },
-      { x: GATE_X - 6, y: ROWS * TILE - 24 },
-    ],
-  };
-  banner('INTRUDER!');
-  SFX.alarm();
+  const path = [GATE_SPOT, mid(), DOOR_SPOT];
+  state.burglar = { ...path[0], dir: 1, frozen: 0, path, step: 1, wait: 0, barked: 0, hidden: HEARING_TICKS, cue: randomGateCue() };
+  SFX[state.burglar.cue]();
 }
 
 function updateBurglar() {
@@ -469,55 +776,112 @@ function updateBurglar() {
   if (!b) return;
   const d = state.dog;
 
-  if (b.frozen > 0) {
-    b.frozen--;
-  } else {
-    const p = b.path[b.step];
-    moveToward(b, p.x, p.y, 0.4);
-    if (b.x === p.x && b.y === p.y && ++b.step >= b.path.length) {
-      award(POINTS.robbed, 'ROBBED', b.x + 6, b.y - 6);
-      banner('BURGLAR GOT IN!');
-      SFX.bad();
-      state.burglar = null;
-      return;
+  if (b.hidden > 0) {
+    if (--b.hidden === 0) {
+      b.shownAt = state.tick;
+      banner('INTRUDER!');
+      SFX.alarm();
+    } else if (b.hidden % 40 === 0) {
+      SFX[b.cue]();
     }
+    return;
   }
 
-  if (d.mode !== 'nap' && overlap(dogBox(d), { x: b.x + 2, y: b.y + 2, w: 8, h: 14 })) {
-    award(POINTS.burglar, 'GOTCHA', b.x + 6, b.y - 6);
+  if (b.frozen > 0) {
+    b.frozen--;
+  } else if (followPath(b, SPEED.burglar * (b.fleeing ? FLEE_SPEEDUP : 1))) {
+    if (!b.fleeing) {
+      award(POINTS.robbed, 'ROBBED', b.x + 12, b.y - 10);
+      banner('BURGLAR GOT IN!');
+      SFX.bad();
+    }
+    state.burglar = null;
+    return;
+  }
+
+  if (d.mode !== 'nap' && overlap(dogBox(d), personBox(b))) {
+    award(POINTS.burglar, 'GOTCHA', b.x + 12, b.y - 10);
     banner('BURGLAR CAUGHT!');
     SFX.great();
     state.burglar = null;
   }
 }
 
-function spawnSpot() {
-  for (let tries = 0; tries < 20; tries++) {
-    const p = randomYardPoint();
-    if (tileAt(p.x, p.y) === '.' && !state.spots.some(s => dist(s.x, s.y, p.x, p.y) < 40)) {
-      state.spots.push(p);
-      return;
+function spawnFriend() {
+  const h = hour();
+  const kinds = Object.keys(FRIENDS).filter(k => {
+    const [open, close] = FRIENDS[k].hours;
+    return h >= open && h < close && !state.people.some(p => p.kind === k);
+  });
+  if (!kinds.length) return;
+  const kind = kinds[Math.floor(Math.random() * kinds.length)];
+  const { path: makePath, cue: fixedCue } = FRIENDS[kind];
+  const cue = fixedCue ?? randomGateCue();
+  const path = makePath();
+  state.people.push({
+    kind, ...path[0], dir: 1, path, step: 1, wait: 0, startled: 0, barked: 0,
+    hidden: HEARING_TICKS, cue, hasBox: kind === 'delivery',
+  });
+  SFX[cue]();
+}
+
+function dropPackage(p) {
+  if (!p.hasBox) return;
+  p.hasBox = false;
+  state.packages.push({ x: p.x + 6, y: p.y + 26, t: 900 });
+}
+
+function updatePeople() {
+  for (const p of state.people) {
+    if (p.hidden > 0) {
+      if (--p.hidden % 45 === 0) SFX[p.cue]();
+      continue;
     }
+    if (p.startled > 0) p.startled--;
+    const boost = p.fleeing ? FLEE_SPEEDUP : p.startled > 0 ? 2 : 1;
+    const speed = FRIENDS[p.kind].speed * boost;
+    if (followPath(p, speed)) p.gone = true;
+
+    const d = state.dog;
+    if (!p.touched && d.mode === 'walk' && overlap(dogBox(d), personBox(p))) {
+      p.touched = true;
+      scareOff(p, FRIENDS[p.kind].exit);
+      award(POINTS.jumpOnFriend, 'JUMPED ON', p.x + 12, p.y - 10);
+      SFX.bad();
+    }
+  }
+  state.people = state.people.filter(p => !p.gone);
+}
+
+function updateClock() {
+  state.minutes += CLOCK.minutesPerTick;
+  if (state.minutes >= 24 * 60) {
+    state.minutes -= 24 * 60;
+    state.day++;
   }
 }
 
+const isNight = () => hour() < 6 || hour() >= 20;
+
 function updateSpawns() {
+  const night = isNight();
   if (--state.nextSquirrel <= 0) {
-    if (state.squirrels.length < 2) spawnSquirrel();
+    if (!night && state.squirrels.length < 2) spawnSquirrel();
     state.nextSquirrel = 300 + Math.random() * 300;
   }
+  state.nextBurglar -= night ? 2 : 0;
   if (!state.burglar && --state.nextBurglar <= 0) {
     spawnBurglar();
     state.nextBurglar = 1500 + Math.random() * 900;
   }
-  if (--state.nextSpot <= 0) {
-    if (state.spots.length < 2) spawnSpot();
-    state.nextSpot = 360;
+  if (--state.nextFriend <= 0) {
+    if (state.people.length < 2) spawnFriend();
+    state.nextFriend = 700 + Math.random() * 600;
   }
 }
 
 function dirt(x, y, color) {
-  state.particles.push({ x, y, vx: (Math.random() - 0.5) * 1.5, vy: -1 - Math.random(), t: 20, color });
+  state.particles.push({ x, y, vx: (Math.random() - 0.5) * 2, vy: -1 - Math.random(), t: 20, color });
 }
 
 function updateEffects() {
@@ -525,21 +889,50 @@ function updateEffects() {
   state.floats = state.floats.filter(f => f.t > 0);
   for (const p of state.particles) { p.t--; p.x += p.vx; p.y += p.vy; p.vy += 0.15; }
   state.particles = state.particles.filter(p => p.t > 0);
+  for (const h of state.hearts) { h.t--; h.y -= 0.5; }
+  state.hearts = state.hearts.filter(h => h.t > 0);
+  for (const p of state.packages) p.t--;
+  state.packages = state.packages.filter(p => p.t > 0);
   if (state.banner && --state.banner.t <= 0) state.banner = null;
   if (state.dog.barkAnim > 0) state.dog.barkAnim--;
 }
 
 function update() {
   state.tick++;
+  updateClock();
   updateDog();
   updateSquirrels();
   updateBurglar();
+  updatePeople();
+  updateRegrow();
   updateSpawns();
   updateEffects();
-  if (state.score >= HALO_SCORE && !state.haloEarned) {
+  if (hasHalo() && !state.haloEarned) {
     state.haloEarned = true;
-    banner('DOGGY ANGEL!', 240);
+    banner('DOGGY ANGEL! 2X SPEED 2X POINTS', 240);
     SFX.angel();
+  }
+  if (isLegend() && !state.legendEarned) {
+    state.legendEarned = true;
+    banner('LEGENDARY GOOD DOG!', 300);
+    fireworks();
+    SFX.angel();
+    setTimeout(SFX.great, 1000);
+  }
+}
+
+function fireworks() {
+  for (let burst = 0; burst < 6; burst++) {
+    const x = YARD_X + 20 + Math.random() * (W - YARD_X - 40);
+    const y = 20 + Math.random() * 60;
+    for (let i = 0; i < 24; i++) {
+      const angle = (i / 24) * Math.PI * 2;
+      const speed = 1.5 + Math.random();
+      state.particles.push({
+        x, y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed - 1,
+        t: 50 + burst * 8, color: RAINBOW[burst % RAINBOW.length],
+      });
+    }
   }
 }
 
@@ -576,25 +969,51 @@ function soil(g, x, y, c, r, base = '#7a4e2a') {
   }
 }
 
-function house(g, x, y) {
-  px(g, x, y, 16, 16, '#d9c7a5');
-  for (let i = 3; i < 16; i += 4) px(g, x, y + i, 16, 1, '#b8a37f');
-  px(g, x, y, 16, 2, '#7a6a50');
+function siding(g, x, y, base, line) {
+  px(g, x, y, 16, 16, base);
+  for (let i = 3; i < 16; i += 4) px(g, x, y + i, 16, 1, line);
 }
+
+function house(g, x, y, c, r) {
+  px(g, x, y, 16, 16, '#d8c8b0');
+  for (let row = 0; row < 4; row++) {
+    for (let bx = row % 2 ? -4 : 0; bx < 16; bx += 8) {
+      const left = Math.max(0, bx);
+      const right = Math.min(16, bx + 7);
+      px(g, x + left, y + row * 4, right - left, 3, hash(c, r, row, bx) % 3 ? '#a8432c' : '#923823');
+    }
+  }
+  px(g, x, y, 16, 2, '#5a2a1a');
+}
+
+const NEIGHBOR_SIDING = ['#f2cf4a', '#d4ae2c'];
+const BIG_TREE = { x: 40, y: 128, trunkY: 140 };
+
+const isLeftHalf = (c, r) => MAP[r][c - 1] !== MAP[r][c];
+const isTopHalf = (c, r) => MAP[r - 1][c] !== MAP[r][c];
 
 const TILE_ART = {
   '.': grass,
+  q: grass,
   F(g, x, y) {
     px(g, x, y, 16, 16, '#9b6a3a');
     for (let i = 0; i < 16; i += 4) px(g, x + i, y, 1, 16, '#6b4423');
     px(g, x, y + 4, 16, 2, '#7a5030');
     px(g, x, y + 11, 16, 2, '#7a5030');
   },
-  G(g, x, y, c) {
+  V(g, x, y, c, r) {
+    grass(g, x, y, c, r);
+    px(g, x + 4, y, 8, 16, '#9b6a3a');
+    for (let i = 0; i < 16; i += 4) px(g, x + 4, y + i, 8, 1, '#6b4423');
+    px(g, x + 5, y, 2, 16, '#7a5030');
+    px(g, x + 9, y, 2, 16, '#7a5030');
+  },
+  G(g, x, y, c, r) {
+    const left = isLeftHalf(c, r);
     px(g, x, y, 16, 16, '#c08850');
-    for (let i = 0; i < 16; i++) px(g, x + i, y + (c === 7 ? i : 15 - i), 1, 1, '#6b4423');
+    for (let i = 0; i < 16; i++) px(g, x + i, y + (left ? i : 15 - i), 1, 1, '#6b4423');
     px(g, x, y, 16, 1, '#6b4423');
-    px(g, x + (c === 7 ? 0 : 15), y, 1, 16, '#6b4423');
+    px(g, x + (left ? 0 : 15), y, 1, 16, '#6b4423');
   },
   T(g, x, y, c, r) {
     grass(g, x, y, c, r);
@@ -628,18 +1047,41 @@ const TILE_ART = {
       px(g, x + (h % 14), y + ((h >> 4) % 14), 2, 1, i % 2 ? '#2f8a3a' : '#8a5a2b');
     }
   },
+  s(g, x, y, c, r) {
+    soil(g, x, y, c, r);
+    for (const [sx, sy] of [[3, 4], [10, 3], [6, 10], [12, 11]]) {
+      px(g, x + sx, y + sy, 1, 3, '#4cb050');
+      px(g, x + sx - 1, y + sy, 1, 1, '#7cc850');
+      px(g, x + sx + 1, y + sy, 1, 1, '#7cc850');
+    }
+  },
   h(g, x, y, c, r) {
     grass(g, x, y, c, r);
     blob(g, x + 8, y + 9, 4, '#6b4423');
     blob(g, x + 8, y + 9, 3, '#2a180a');
   },
   H: house,
-  D(g, x, y, c) {
-    house(g, x, y);
-    const left = c === 7;
+  D(g, x, y, c, r) {
+    house(g, x, y, c, r);
+    const left = isLeftHalf(c, r);
     px(g, x + (left ? 3 : 0), y + 1, 13, 15, '#4a2410');
     px(g, x + (left ? 4 : 0), y + 2, 12, 14, '#7a3b1d');
     px(g, x + (left ? 12 : 2), y + 8, 2, 2, '#ffe14d');
+  },
+  N(g, x, y, c, r) {
+    siding(g, x, y, ...NEIGHBOR_SIDING);
+    if (r === 2 || r === 8) {
+      px(g, x + 2, y + 2, 12, 11, '#3a4a5a');
+      px(g, x + 3, y + 3, 10, 9, '#bfe3ff');
+      px(g, x + 7, y + 3, 2, 9, '#3a4a5a');
+    }
+  },
+  O(g, x, y, c, r) {
+    siding(g, x, y, ...NEIGHBOR_SIDING);
+    const top = isTopHalf(c, r);
+    px(g, x + 2, y + (top ? 2 : 0), 12, top ? 14 : 16, '#5a1a14');
+    px(g, x + 3, y + (top ? 3 : 0), 10, top ? 13 : 16, '#b03a2e');
+    if (!top) px(g, x + 10, y + 2, 2, 2, '#ffe14d');
   },
 };
 
@@ -653,66 +1095,142 @@ function drawBackground() {
     blob(bctx, x - 2, y - 2, 5, '#3f8a3a');
     blob(bctx, x - 3, y - 4, 2, '#5aa83c');
   }));
+  const { x, y, trunkY } = BIG_TREE;
+  px(bctx, x - 4, trunkY - 20, 8, ROWS * TILE - TILE - trunkY + 20, '#5a3a1e');
+  px(bctx, x - 2, trunkY - 20, 2, ROWS * TILE - TILE - trunkY + 20, '#7a5030');
+  px(bctx, x - 8, ROWS * TILE - TILE - 3, 16, 3, '#5a3a1e');
   state.bgDirty = false;
 }
 
+const canopy = document.createElement('canvas');
+canopy.width = 64;
+canopy.height = 64;
+{
+  const g = canopy.getContext('2d');
+  const m = 32;
+  blob(g, m, m + 4, 22, '#24592a');
+  blob(g, m - 10, m - 2, 13, '#2e6b2e');
+  blob(g, m + 9, m - 6, 12, '#2e6b2e');
+  blob(g, m - 6, m - 8, 8, '#3f8a3a');
+  blob(g, m - 9, m - 11, 3, '#5aa83c');
+}
+
+function drawBigTreeCanopy() {
+  ctx.drawImage(canopy, BIG_TREE.x - 32, BIG_TREE.y - 36);
+}
+
+function sprite(img, x, y) {
+  ctx.drawImage(img, Math.round(x), Math.round(y), img.width * SCALE, img.height * SCALE);
+}
+
 function shadow(x, y, w) {
-  px(ctx, Math.round(x), Math.round(y), w, 2, 'rgba(0,0,0,0.25)');
+  px(ctx, Math.round(x), Math.round(y), w, 3, 'rgba(0,0,0,0.25)');
 }
 
 function drawDog() {
   const d = state.dog;
   const side = d.dir > 0 ? 'R' : 'L';
   const stride = d.sprinting ? 2 : 3;
-  let sprite = SPR.dogA[side];
-  if (d.mode === 'nap') sprite = SPR.dogNap[side];
-  else if (d.mode === 'walk' && (d.walk >> stride) % 2) sprite = SPR.dogB[side];
+  let img = SPR.dogA[side];
+  if (d.mode === 'nap') img = SPR.dogNap[side];
+  else if (d.mode === 'beg') img = SPR.dogSit[side];
+  else if (d.mode === 'walk' && (d.walk >> stride) % 2) img = SPR.dogB[side];
 
-  const bob = d.mode === 'sniff' ? (state.tick >> 3) % 2 : d.mode === 'dig' ? (state.tick >> 2) % 2 : 0;
+  const bob = d.mode === 'dig' ? 2 * ((state.tick >> 2) % 2) : 0;
   const x = Math.round(d.x);
   const y = Math.round(d.y) + bob;
-  shadow(x + 2, d.y + 11, 12);
-  ctx.drawImage(sprite, x, y);
+  shadow(x + 4, d.y + 21, 24);
+  if (isLegend() && d.mode !== 'nap') {
+    const wing = (state.tick >> 3) % 2 ? SPR.wingUp : SPR.wingDown;
+    sprite(wing[side], x + (d.dir > 0 ? 4 : 12), y - 4);
+  }
+  sprite(img, x, y);
 
   if (d.barkAnim > 0) {
-    const mx = x + (d.dir > 0 ? 16 : -1);
+    const mx = x + (d.dir > 0 ? 32 : -1);
     for (let i = 0; i < 3; i++) {
-      const len = 2 + i * 2;
-      px(ctx, mx + d.dir * (2 + i * 3), y + 6 - len / 2, 1, len, '#ffffff');
+      const len = 4 + i * 4;
+      px(ctx, mx + d.dir * (3 + i * 5), y + 12 - len / 2, 2, len, '#ffffff');
     }
   }
 
+  if (d.mode !== 'nap' && somethingHeard()) {
+    text('?', x + (d.dir > 0 ? 22 : 2), y - 10, '#ffffff');
+  }
+
   if (d.mode === 'nap' && (state.tick >> 5) % 2) {
-    text('z', x + (d.dir > 0 ? 14 : -4), y - 2 - ((state.tick >> 3) % 4), '#ffffff');
+    text('z', x + (d.dir > 0 ? 28 : -6), y + 4 - ((state.tick >> 3) % 4), '#ffffff');
   }
 
   if (state.score >= HALO_SCORE) {
-    const hx = x + (d.dir > 0 ? 12 : 3) - 4;
-    const hy = y + (d.mode === 'nap' ? 4 : -3) + Math.round(Math.sin(state.tick / 15));
-    ctx.drawImage(SPR.halo.R, hx, hy);
+    const hx = x + (d.dir > 0 ? 16 : -2);
+    const hy = y + (d.mode === 'nap' ? 8 : -6) + Math.round(Math.sin(state.tick / 15));
+    sprite(SPR.halo.R, hx, hy);
   }
 }
 
 function drawSquirrel(s) {
-  const hop = s.life % 16 < 8 ? 0 : -1;
-  shadow(s.x - 4, s.y + 3, 8);
-  ctx.drawImage(SPR.squirrel[s.dir > 0 ? 'R' : 'L'], Math.round(s.x - 4), Math.round(s.y - 4 + hop));
+  const hop = s.eating > 0 ? -((s.eating >> 2) % 2) : s.life % 16 < 8 ? 0 : -2;
+  shadow(s.x - 6, s.y + 6, 12);
+  sprite(SPR.squirrel[s.dir > 0 ? 'R' : 'L'], s.x - 8, s.y - 8 + hop);
 }
 
-function drawBurglar(b) {
-  const bob = b.frozen > 0 ? 0 : (state.tick >> 3) % 2;
-  shadow(b.x + 2, b.y + 15, 8);
-  ctx.drawImage(SPR.burglar[b.dir > 0 ? 'R' : 'L'], Math.round(b.x), Math.round(b.y) - bob);
-  if (b.frozen > 0) text('!!', b.x + 2, b.y - 10, '#ffe14d');
+function drawPerson(p, name, mark) {
+  const still = p.wait > 0 || p.frozen > 0;
+  const bob = still ? 0 : 2 * ((state.tick >> 3) % 2);
+  shadow(p.x + 4, p.y + 30, 16);
+  sprite(SPR[name][p.dir > 0 ? 'R' : 'L'], p.x, p.y - bob);
+  if (mark) text(mark, p.x + 6, p.y - 12, '#ffe14d');
 }
 
-function drawSpot(s) {
-  for (let i = 0; i < 3; i++)
-    for (let k = 0; k < 4; k++) {
-      const wiggle = ((k + (state.tick >> 3)) % 2);
-      px(ctx, s.x - 4 + i * 4 + wiggle, s.y - k * 3 - ((state.tick >> 4) % 2), 1, 2, 'rgba(230,255,140,0.85)');
-    }
+function drawFriend(p) {
+  const name = p.kind === 'delivery' ? (p.hasBox ? 'deliveryBox' : 'delivery') : p.kind;
+  drawPerson(p, name, p.startled > 0 ? '?!' : '');
 }
+
+function drawCue(p) {
+  const { x, y } = cueSpot(p);
+  const pulse = (state.tick >> 3) % 3;
+  for (let i = 0; i <= pulse; i++) {
+    const len = 3 + i * 3;
+    px(ctx, x - 8 - i * 4, y - len / 2, 1, len, '#ffffff');
+    px(ctx, x + 8 + i * 4, y - len / 2, 1, len, '#ffffff');
+  }
+  centeredText(`*${p.cue}*`, x, y + 8, '#ffffff');
+}
+
+function darkness() {
+  const h = hour();
+  if (h < 5 || h >= 21) return 0.5;
+  if (h < 7) return (0.5 * (7 - h)) / 2;
+  if (h < 18) return 0;
+  return (0.5 * (h - 18)) / 3;
+}
+
+function drawNight() {
+  const dark = darkness();
+  if (dark <= 0) return;
+  px(ctx, 0, 0, W, ROWS * TILE, `rgba(10,16,48,${dark})`);
+  ctx.globalAlpha = Math.min(1, dark * 2);
+  for (const wy of [2 * TILE + 3, 8 * TILE + 3]) {
+    px(ctx, 3, wy, 10, 9, '#ffd86b');
+    px(ctx, 7, wy, 2, 9, '#3a4a5a');
+  }
+  ctx.globalAlpha = 1;
+}
+
+function clockText() {
+  const m = Math.floor(state.minutes);
+  const h = Math.floor(m / 60);
+  return `${h % 12 || 12}:${String(m % 60).padStart(2, '0')}${h < 12 ? 'AM' : 'PM'}`;
+}
+
+function drawPackage(p) {
+  px(ctx, p.x, p.y, 12, 9, '#8a5a2b');
+  px(ctx, p.x + 1, p.y + 1, 10, 7, '#c8945a');
+  px(ctx, p.x + 5, p.y + 1, 2, 7, '#e8d8b0');
+}
+
 
 function text(str, x, y, color, align = 'left') {
   ctx.font = '8px "Press Start 2P", monospace';
@@ -724,19 +1242,33 @@ function text(str, x, y, color, align = 'left') {
   ctx.fillText(str, Math.round(x), Math.round(y));
 }
 
-function drawFloat(f) {
+function centeredText(str, x, y, color) {
   ctx.font = '8px "Press Start 2P", monospace';
-  const w = ctx.measureText(f.text).width;
+  const w = ctx.measureText(str).width;
+  text(str, clamp(x - w / 2, 1, W - w - 2), y, color);
+}
+
+function drawFloat(f) {
   ctx.globalAlpha = Math.min(1, f.t / 20);
-  text(f.text, clamp(f.x - w / 2, 1, W - w - 2), f.y, f.color);
+  centeredText(f.text, f.x, f.y, f.color);
   ctx.globalAlpha = 1;
 }
 
 function drawHud() {
   px(ctx, 0, 0, W, HUD, '#0c120a');
-  text(`SCORE ${state.score}`, 4, 4, state.score < 0 ? '#ff5a5a' : '#ffffff');
-  const goal = state.score >= HALO_SCORE ? 'DOGGY ANGEL' : `HALO AT ${HALO_SCORE}`;
-  text(goal, W - 4, 4, '#ffe14d', 'right');
+  const scoreText = `SCORE ${state.score}`;
+  text(scoreText, 4, 4, state.score < 0 ? '#ff5a5a' : '#ffffff');
+  if (state.score >= HALO_SCORE) ctx.drawImage(SPR.halo.R, 8 + ctx.measureText(scoreText).width, 6);
+
+  const meter = state.dog.barkMeter;
+  const danger = meter >= BARK_METER.warn;
+  const bx = W / 2 - 20;
+  text('BARK', bx - 38, 4, danger ? '#ff5a5a' : '#ffffff');
+  px(ctx, bx, 5, 64, 6, '#2a2a2a');
+  const flash = danger && (state.tick >> 3) % 2;
+  px(ctx, bx, 5, Math.round((64 * meter) / 100), 6, danger ? (flash ? '#ffffff' : '#ff5a5a') : '#8fd14f');
+
+  text(`DAY ${state.day} ${clockText()}`, W - 4, 4, '#ffe14d', 'right');
 }
 
 function drawBanner(str) {
@@ -756,16 +1288,23 @@ function draw() {
 
   ctx.save();
   ctx.translate(0, HUD);
-  state.spots.forEach(drawSpot);
+  state.packages.forEach(drawPackage);
 
+  const b = state.burglar;
+  const seen = state.people.filter(p => !p.hidden);
   const actors = [
-    { y: state.dog.y + 12, draw: drawDog },
-    ...state.squirrels.map(s => ({ y: s.y + 4, draw: () => drawSquirrel(s) })),
-    ...(state.burglar ? [{ y: state.burglar.y + 16, draw: () => drawBurglar(state.burglar) }] : []),
+    { y: state.dog.y + 24, draw: drawDog },
+    ...state.squirrels.map(s => ({ y: s.y + 8, draw: () => drawSquirrel(s) })),
+    ...seen.map(p => ({ y: p.y + 32, draw: () => drawFriend(p) })),
+    ...(b && !b.hidden ? [{ y: b.y + 32, draw: () => drawPerson(b, 'burglar', b.frozen > 0 ? '!!' : '') }] : []),
   ];
-  actors.sort((a, b) => a.y - b.y).forEach(a => a.draw());
+  actors.sort((a1, a2) => a1.y - a2.y).forEach(a => a.draw());
 
-  for (const p of state.particles) px(ctx, Math.round(p.x), Math.round(p.y), 1, 1, p.color);
+  for (const p of state.particles) px(ctx, Math.round(p.x), Math.round(p.y), 2, 2, p.color);
+  drawBigTreeCanopy();
+  drawNight();
+  state.hearts.forEach(h => sprite(SPR.heart.R, h.x, h.y));
+  [...state.people, b].filter(p => p?.hidden).forEach(drawCue);
   state.floats.forEach(drawFloat);
   ctx.restore();
 

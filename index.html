@@ -22,7 +22,7 @@
   }
   h1 { margin: 0; font-size: 20px; color: #ffe14d; text-shadow: 3px 3px 0 #000; }
   canvas {
-    width: min(96vw, 768px);
+    width: min(96vw, 1008px);
     image-rendering: pixelated;
     border: 6px solid #0c120a;
     box-shadow: 0 0 0 4px #6b4423, 0 12px 30px #000a;
@@ -31,13 +31,18 @@
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
     gap: 4px 24px;
-    max-width: 768px;
+    max-width: 1008px;
     width: 100%;
     margin: 0;
     padding: 0;
     list-style: none;
   }
   kbd { color: #ffe14d; }
+  .scoring { max-width: 1008px; width: 100%; }
+  .scoring summary { cursor: pointer; color: #ffe14d; padding: 8px 0; }
+  .scoring table { border-collapse: collapse; font: inherit; color: inherit; }
+  .scoring td { padding: 4px 24px 4px 0; }
+  .scoring td:last-child { color: #ffe14d; white-space: nowrap; }
 </style>
 </head>
 <body>
@@ -46,13 +51,36 @@
   <ul class="help">
     <li><kbd>Arrows</kbd> walk</li>
     <li><kbd>Shift</kbd> + arrows chase</li>
-    <li><kbd>B</kbd> bark</li>
-    <li><kbd>S</kbd> sniff</li>
+    <li><kbd>Space</kbd> / <kbd>B</kbd> bark</li>
     <li><kbd>N</kbd> nap</li>
     <li><kbd>D</kbd> dig (bad dog!)</li>
-    <li><kbd>P</kbd> pause</li>
+    <li><kbd>S</kbd> / <kbd>P</kbd> sit for pets</li>
+    <li><kbd>Esc</kbd> pause</li>
     <li><kbd>R</kbd> restart</li>
   </ul>
+  <details class="scoring">
+    <summary>How scoring works</summary>
+    <table>
+      <tr><td>Catch a burglar</td><td>+500</td></tr>
+      <tr><td>Bark away a noise at the gate (2 barks): burglar or friend?</td><td>+400 / −150</td></tr>
+      <tr><td>Scare off a burglar (3 barks), faster = more</td><td>+100 to +400</td></tr>
+      <tr><td>Catch a squirrel</td><td>+100</td></tr>
+      <tr><td>Get pets from a friend</td><td>+50</td></tr>
+      <tr><td>Bark at a burglar</td><td>+25</td></tr>
+      <tr><td>Nap</td><td>+1 / 2 sec</td></tr>
+      <tr><td>Squirrel eats a plant</td><td>−5</td></tr>
+      <tr><td>Trample plants / tomatoes</td><td>−10 / −20</td></tr>
+      <tr><td>Dig a hole / dig the garden</td><td>−15 / −25</td></tr>
+      <tr><td>Bark at nothing over and over</td><td>−10</td></tr>
+      <tr><td>Bark at a friend</td><td>−50</td></tr>
+      <tr><td>Get pets from a burglar</td><td>−100</td></tr>
+      <tr><td>Burglar gets inside</td><td>−200</td></tr>
+      <tr><td>Jump on a friend</td><td>−100</td></tr>
+      <tr><td>Fill the bark meter</td><td>BAD DOG: score 0</td></tr>
+      <tr><td>1,000 points</td><td>Halo: 2× speed, 2× points</td></tr>
+      <tr><td>100,000 points</td><td>???</td></tr>
+    </table>
+  </details>
   <script src="game.js"></script>
 </body>
 </html>
