@@ -115,7 +115,7 @@ state = {
 | Kind | Example | How |
 |---|---|---|
 | Continuous | arrows, Shift | `keydown` adds to the `held` Set and `keyup` removes. `updateDog()` asks `held.has('arrowleft')` every tick. |
-| One-shot | Space/B, S/P, D, N, Esc | handled directly in `keydown`. `e.repeat` is ignored so holding Space doesn't machine-gun bark. |
+| One-shot | Space/B, S/P, D, N, R | handled directly in `keydown`. `e.repeat` is ignored so holding Space doesn't machine-gun bark. |
 
 ## 7. The dog is a state machine
 

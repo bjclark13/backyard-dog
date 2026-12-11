@@ -444,13 +444,11 @@ const SFX = {
 
 let state;
 function reset() {
-  document.documentElement.classList.remove('paused');
   state = {
     score: 0,
     tick: 0,
     day: 1,
     minutes: CLOCK.start,
-    paused: false,
     tiles: MAP.map(row => [...row]),
     bgDirty: true,
     dog: {
@@ -778,16 +776,9 @@ const hour = () => state.minutes / 60;
 
 const held = new Set();
 
-function setPaused(paused) {
-  state.paused = paused;
-  document.documentElement.classList.toggle('paused', paused);
-}
-
 function pressKey(k) {
   held.add(k);
   if (k === 'r') return reset();
-  if (k === 'escape') setPaused(!state.paused);
-  if (state.paused) return;
   if (k === 'b' || k === ' ') bark();
   if (k === 's' || k === 'p') startAction('beg', 60);
   if (k === 'd') startAction('dig', 40);
@@ -2183,7 +2174,6 @@ function draw() {
 
   drawHud();
   if (state.banner && (state.banner.t > 30 || (state.banner.t >> 2) % 2)) drawBanner(state.banner.text);
-  if (state.paused) drawBanner('PAUSED');
 }
 
 reset();
@@ -2193,7 +2183,7 @@ function frame(now) {
   acc += Math.min(100, now - last);
   last = now;
   while (acc >= STEP_MS) {
-    if (!state.paused) update();
+    update();
     acc -= STEP_MS;
   }
   draw();

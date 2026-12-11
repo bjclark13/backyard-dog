@@ -137,8 +137,6 @@
     right: max(8px, env(safe-area-inset-right));
   }
   .system button { width: calc(var(--btn) * 0.8); height: calc(var(--btn) * 0.8); }
-  .system .restart { display: none; }
-  .paused .system .restart { display: block; }
 
   @media (orientation: portrait) {
     .touch .rotate {
@@ -171,7 +169,6 @@
   </div>
   <div class="system">
     <button class="restart" data-key="r" aria-label="Restart">R</button>
-    <button data-key="escape" aria-label="Pause">II</button>
   </div>
   <div class="rotate">Turn your phone sideways to play</div>
   <ul class="help">
@@ -183,7 +180,6 @@
     <li><kbd>E</kbd> pee</li>
     <li><kbd>O</kbd> poop when the meter is ready (a mine!)</li>
     <li><kbd>S</kbd> / <kbd>P</kbd> sit for pets</li>
-    <li><kbd>Esc</kbd> pause</li>
     <li><kbd>R</kbd> restart</li>
   </ul>
   <details class="scoring">
