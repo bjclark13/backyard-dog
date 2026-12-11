@@ -245,7 +245,7 @@ When a critter reaches its food, it sits and munches (1.5s for squirrels, 2s for
 
 The dog can now change where the burglar is able to go. That's the core idea of **tower defense**: you don't fight the enemy directly, you shape the ground they walk on.
 
-**Holes are walls, but only for burglars.** `walkable(p, ch)` is the one rule for who can step where. Friends walk right over a hole (`h`) and trip (−100, once per hole), so a hole is a gamble too. It's off-limits to anyone with `avoidHoles` (only the burglar), unless they're fleeing. Both the BFS (`routeTo`) and the per-step check (`personCanStand`) ask `walkable`, so the plan and the footsteps agree.
+**Holes are walls, but only for burglars.** `walkable(p, ch)` is the one rule for who can step where. Friends walk right over a hole (`h`) and trip (−50, once per hole), so a hole is a gamble too. It's off-limits to anyone with `avoidHoles` (only the burglar), unless they're fleeing. Both the BFS (`routeTo`) and the per-step check (`personCanStand`) ask `walkable`, so the plan and the footsteps agree.
 
 ```
   gate ▼                         gate ▼
@@ -263,7 +263,7 @@ Two details make this work:
 - **Re-planning.** Every tile change bumps `state.mapVersion`. Each person remembers the version their route was planned on (`routeVersion`), and `followPath` re-runs BFS when it's out of date. So digging a hole in front of a walking burglar makes them turn.
 - **No path means give up.** When BFS can't reach the goal it returns `null`. A burglar sets `blocked`, and `updateBurglar` pays out and sends them back to the gate. Fleeing ignores holes, so they can always get out.
 
-Holes cost −15 each and last 3 minutes (`HOLE_TICKS`), longer than other damage, so you can fortify and then nap. The gate takes just 2 holes to seal, at the two tiles just inside it. The deck can't be dug, so the side entrance can only be mined with poop.
+Holes cost −15 each and last 3 minutes (`HOLE_TICKS`), longer than other damage, so you can fortify and then nap. Guests come every 25–45 seconds (`SPAWN.friend`) and trip on a gate wall, so it isn't free. In a simulation, fortifying before naps cut 10-minute losses from about −11,000 to about −2,300. The gate takes just 2 holes to seal, at the two tiles just inside it. The deck can't be dug, so the side entrance can only be mined with poop.
 
 **Two ways in.** Every burglar can use the back door or the window (`W`, left of the door). On the last leg of their walk, `chooseEntry()` runs BFS to both and takes the shortest route that's still open. An entry counts as closed when an awake dog is guarding it (`isGuarded()`, within `GUARD.radius`) or when holes cut off every route to it. They check again every half second (`GUARD.rethinkTicks`), so if you leave the door to cover the window, they turn back toward the door.
 
@@ -326,7 +326,7 @@ All the values are in `POINTS` at the top of `game.js`:
 | Wear grass down to mud (6 wear: 1 per walk, 2 per run, 3 per pee) | −5 |
 | Pee kills worn grass (a pee spot or a worn path) | −20 |
 | Pee or poop on plants, or pee on the deck | −25 |
-| A friend steps in poop or trips in a hole | −100 |
+| A friend steps in poop / trips in a hole | −100 / −50 |
 | Dig a hole / dig the garden | −15 / −25 |
 | Bark at nothing 4+ times in 5s | −10 |
 | Bark at a friend | −50 each |

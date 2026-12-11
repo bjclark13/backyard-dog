@@ -74,7 +74,7 @@ const POINTS = {
   scaredOffUnseenFriend: -150,
   robbed: -1000,
   poopOnFriend: -100,
-  friendTripped: -100,
+  friendTripped: -50,
   poopOnPlants: -25,
 };
 
@@ -102,7 +102,7 @@ const STINK = { ticks: 7200, every: 120, spookRadius: 80, shooRadius: 160, touch
 const HOLDING_EVERY = 120;
 const CAT = { spookRadius: 80, touchRadius: 34, scaredTicks: 120 };
 const QUIET = { ticks: 600, maxStreak: 5 };
-const SPAWN = { squirrel: [480, 900], rabbit: [2400, 4200], skunk: [1800, 3600], cat: [3600, 7200], burglar: [3000, 4800], nightBurglars: 2, friend: [700, 1300] };
+const SPAWN = { squirrel: [480, 900], rabbit: [2400, 4200], skunk: [1800, 3600], cat: [3600, 7200], burglar: [3000, 4800], nightBurglars: 2, friend: [1500, 2700] };
 const GUARD = { radius: 56, patience: 480, stuckTicks: 90, slipTicks: 120, rethinkTicks: 30 };
 const between = ([lo, hi]) => lo + Math.random() * (hi - lo);
 function log(...event) {
