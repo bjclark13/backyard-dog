@@ -1598,6 +1598,14 @@ function updatePeople() {
       continue;
     }
     if (p.startled > 0) p.startled--;
+    if (p.slip > 0) p.slip--;
+    p.avoidDog = state.dog.mode !== 'nap' && !(p.slip > 0);
+    if (!p.anchor || p.wait || dist(p.x, p.y, p.anchor.x, p.anchor.y) > 8) {
+      p.anchor = { x: p.x, y: p.y, t: state.tick };
+    } else if (state.tick - p.anchor.t > GUARD.stuckTicks) {
+      p.slip = GUARD.slipTicks;
+      p.anchor = null;
+    }
     const boost = p.fleeing ? FLEE_SPEEDUP : p.startled > 0 ? 2 : 1;
     const speed = FRIENDS[p.kind].speed * boost;
     if (p.kind === 'batman' && !p.fleeing && state.burglar && !state.burglar.hidden) hunt(p, state.burglar);
