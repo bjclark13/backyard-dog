@@ -909,8 +909,10 @@ function updateBurglar() {
   if (b.hidden > 0) {
     if (--b.hidden === 0) {
       b.shownAt = state.tick;
-      banner(b.silent ? 'SNEAKY BURGLAR!' : 'INTRUDER!');
-      SFX.alarm();
+      if (!b.silent) {
+        banner('INTRUDER!');
+        SFX.alarm();
+      }
     } else if (!b.silent && b.hidden % 40 === 0) {
       SFX[b.cue]();
     }

@@ -174,7 +174,7 @@ The neighbor's door always goes `*creak*`, because that noise can only be the ne
 
 **One at a time at the gate.** `gateBusy()` is true while anyone is still unseen at the gate, and for 2 seconds after they step in (`GATE_GAP_TICKS`). Nobody new starts at the gate while it's busy, so two noises never overlap. Friends also stay away while a burglar is around.
 
-**The one exception is a sneaky burglar.** When the delivery driver steps in, there's a 50% chance (`SNEAK_CHANCE`) that a burglar slips in right behind them. That burglar is `silent`: no noise, no `?` and no chance to bark them away unseen. You only find out when "SNEAKY BURGLAR!" appears. It never works the other way, so a friend never tails a burglar.
+**The one exception is a sneaky burglar.** When the delivery driver steps in, there's a 50% chance (`SNEAK_CHANCE`) that a burglar slips in right behind them. That burglar is `silent`: no noise, no `?`, no chance to bark them away unseen, and no "INTRUDER!" banner or alarm when they step in. You have to spot the striped shirt yourself. It never works the other way, so a friend never tails a burglar.
 
 ## 10. How people move
 
