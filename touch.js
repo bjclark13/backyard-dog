@@ -57,7 +57,7 @@
   document.addEventListener('pointerdown', e => {
     const flipped = document.documentElement.classList.contains('flip');
     if (padPointer !== null || (e.clientX > innerWidth / 2) !== flipped) return;
-    if (e.target.closest('button')) return;
+    if (e.target.closest('button, dialog')) return;
     if (!document.documentElement.classList.contains('touch')) return;
     e.preventDefault();
     const radius = pad.getBoundingClientRect().width / 2;

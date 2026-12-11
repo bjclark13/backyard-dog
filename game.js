@@ -805,6 +805,7 @@ function pressKey(k) {
 const releaseKey = k => held.delete(k);
 
 addEventListener('keydown', e => {
+  if (document.querySelector('dialog[open]')) return;
   const k = e.key.toLowerCase();
   if (k.startsWith('arrow') || k === ' ') e.preventDefault();
   if (e.repeat) return held.add(k);

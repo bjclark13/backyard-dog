@@ -46,11 +46,54 @@
     list-style: none;
   }
   kbd { color: #ffe14d; font: inherit; }
-  .scoring { max-width: 1008px; width: 100%; }
-  .scoring summary { cursor: pointer; color: #ffe14d; padding: 8px 0; }
-  .scoring table { border-collapse: collapse; font: inherit; color: inherit; }
+  .open-scoring {
+    padding: 10px 16px;
+    border: 3px solid #0c120a;
+    background: #6b4423;
+    color: #ffe14d;
+    font: inherit;
+    box-shadow: 0 4px 0 #0c120a;
+    cursor: pointer;
+  }
+  .scoring {
+    width: min(760px, 94vw);
+    max-height: 88dvh;
+    box-sizing: border-box;
+    padding: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+    touch-action: pan-y;
+    background: #1d2b1a;
+    color: #e8f0d8;
+    font: 10px/1.8 "Press Start 2P", monospace;
+    border: 4px solid #6b4423;
+    box-shadow: 0 0 0 4px #0c120a;
+  }
+  .scoring::backdrop { background: #000b; }
+  .scoring .sheet { padding: 0 20px 16px; }
+  .scoring header {
+    position: sticky;
+    top: 0;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 14px 0 10px;
+    background: #1d2b1a;
+    color: #ffe14d;
+  }
+  .scoring header button {
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border: 3px solid #0c120a;
+    background: #b03a2e;
+    color: #fff;
+    font: inherit;
+    cursor: pointer;
+  }
+  .scoring table { width: 100%; border-collapse: collapse; font: inherit; color: inherit; }
   .scoring td { padding: 4px 24px 4px 0; }
-  .scoring td:last-child { color: #ffe14d; white-space: nowrap; }
+  .scoring td:last-child { padding-right: 0; text-align: right; color: #ffe14d; }
 
   .pad, .buttons, .system, .rotate { display: none; }
 
@@ -73,7 +116,8 @@
     -webkit-touch-callout: none;
   }
   html.touch { touch-action: none; }
-  .touch h1, .touch .help, .touch .scoring { display: none; }
+  .touch h1, .touch .help, .touch .open-scoring { display: none; }
+  .touch .scoring { font-size: 8px; }
   .touch canvas {
     grid-column: 2;
     grid-row: 1;
@@ -176,6 +220,7 @@
     <button data-key="o">POOP</button>
   </div>
   <div class="system">
+    <button class="open-scoring-mobile" data-open-scoring aria-label="How scoring works">?</button>
     <button class="flip" id="flip" aria-label="Swap joystick and buttons">⇄</button>
     <button class="restart" data-key="r" aria-label="Restart">R</button>
   </div>
@@ -191,8 +236,13 @@
     <li><kbd>S</kbd> / <kbd>P</kbd> sit for pets</li>
     <li><kbd>R</kbd> restart</li>
   </ul>
-  <details class="scoring">
-    <summary>How scoring works</summary>
+  <button class="open-scoring" data-open-scoring>HOW SCORING WORKS</button>
+  <dialog class="scoring" id="scoring">
+    <div class="sheet">
+    <header>
+      <span>HOW SCORING WORKS</span>
+      <button id="close-scoring" aria-label="Close">X</button>
+    </header>
     <table>
       <tr><td>Catch a burglar (you have to be moving)</td><td>+500</td></tr>
       <tr><td>Guard their way in until a burglar gives up</td><td>+50</td></tr>
@@ -233,8 +283,22 @@
       <tr><td>1,000 points</td><td>Angel Doggie: halo, 2× speed, 2× points</td></tr>
       <tr><td>10,000 points</td><td>You win! (and ???)</td></tr>
     </table>
-  </details>
+    </div>
+  </dialog>
   <script src="game.js"></script>
   <script src="touch.js"></script>
+  <script>
+    {
+      const scoring = document.getElementById('scoring');
+      for (const btn of document.querySelectorAll('[data-open-scoring]')) {
+        btn.addEventListener('click', () => {
+          held.clear();
+          scoring.showModal();
+        });
+      }
+      document.getElementById('close-scoring').addEventListener('click', () => scoring.close());
+      scoring.addEventListener('click', e => e.target === scoring && scoring.close());
+    }
+  </script>
 </body>
 </html>
