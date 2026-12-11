@@ -18,6 +18,12 @@ const SPEED = {
   squirrelFlee: 2.2,
   squirrelScared: 2.4,
   squirrelHome: 1.8,
+  rabbitRoam: 1.3,
+  rabbitFlee: 2.6,
+  rabbitScared: 3.0,
+  rabbitHome: 2.6,
+  skunk: 0.35,
+  skunkLeaving: 0.7,
   burglar: 0.5,
   delivery: 0.7,
   visitor: 0.5,
@@ -26,6 +32,7 @@ const SPEED = {
 
 const POINTS = {
   squirrel: 50,
+  rabbit: 100,
   burglar: 500,
   scareBurglar: 25,
   nap: 1,
@@ -44,6 +51,8 @@ const POINTS = {
   scareOffBurglar: 100,
   fastScareBonus: 300,
   squirrelAte: -5,
+  rabbitAte: -10,
+  stinky: -2,
   savedPlant: 25,
   drink: 15,
   peeRelief: 20,
@@ -57,7 +66,7 @@ const POINTS = {
   burglarBlocked: 100,
   ateBurger: -300,
   scaredOffUnseenFriend: -150,
-  robbed: -200,
+  robbed: -1000,
   poopOnFriend: -100,
   friendTripped: -100,
   poopOnPlants: -25,
@@ -82,8 +91,9 @@ const EAT_TICKS = 60;
 const MEALS = [7, 18];
 const COOKOUTS = [[12, 14], [17, 19]];
 const SQUIRREL_MUNCH_TICKS = 90;
+const STINK = { ticks: 7200, every: 120, spookRadius: 80, touchRadius: 30, stays: 2400 };
 const QUIET = { ticks: 600, maxStreak: 5 };
-const SPAWN = { squirrel: [480, 900], burglar: [3000, 4800], nightBurglars: 2, friend: [700, 1300] };
+const SPAWN = { squirrel: [480, 900], rabbit: [2400, 4200], skunk: [1800, 3600], burglar: [3000, 4800], nightBurglars: 2, friend: [700, 1300] };
 const GUARD = { radius: 56, patience: 480, stuckTicks: 90, slipTicks: 120, rethinkTicks: 30 };
 const between = ([lo, hi]) => lo + Math.random() * (hi - lo);
 function log(...event) {
@@ -98,17 +108,17 @@ const AVOID_RADIUS = 44;
 const HEARING_RANGE = 120;
 
 // Neighbor side: N their house, O their door, q their yard, V fence between yards.
-// Our side: F fence, G gate, T tree, P plants, M tomatoes, H house, W window, D back door, K deck, R grill, . grass
+// Our side: F fence, G gate, T tree, P plants, L lettuce, M tomatoes, H house, W window, D back door, K deck, R grill, . grass
 const MAP = [
   'NFFFF' + 'FFFFFFFGGFFFFFFF',
   'NqqqV' + 'T..............T',
   'NqqqV' + '................',
-  'NqqqV' + '.PP..........PP.',
-  'NqqqV' + '.PP..........PP.',
-  'OqqqV' + '.PP...MMMM...PP.',
-  'OqqqV' + '.PP...MMMM...PP.',
-  'NqqqV' + '.PP..........PP.',
-  'NqqqV' + '.PP..........PP.',
+  'NqqqV' + '.LL..........PP.',
+  'NqqqV' + '.LL..........PP.',
+  'OqqqV' + '.LL...MMMM...PP.',
+  'OqqqV' + '.LL...MMMM...PP.',
+  'NqqqV' + '.LL..........PP.',
+  'NqqqV' + '.LL..........PP.',
   'NqqqV' + '.......KKKKKKKRK',
   'NqqqV' + '.......KKKKKKKKK',
   'NFFFF' + 'HHWWHHHDDHHHHHHH',
@@ -192,6 +202,25 @@ const ART = {
     'kkkkkkkkkkkkkkkn',
     '.kkkkkkkkkkkkkk.',
     '..k.........kk..',
+  ],
+  rabbit: [
+    '.....a.a',
+    '.....a.a',
+    '....aaaa',
+    '....aana',
+    'waaaaaa.',
+    'aaaaaaa.',
+    '.aa..aa.',
+    '........',
+  ],
+  skunk: [
+    '.ww.........',
+    'wkkw........',
+    'wkkw..wwww..',
+    '.wkkwwkkkkk.',
+    '..kkkkkkkkwk',
+    '..kkkkkkkkk.',
+    '...k.k..k.k.',
   ],
   squirrel: [
     '.tt.....',
@@ -385,7 +414,7 @@ function reset() {
     bgDirty: true,
     dog: {
       x: 192, y: 100, dir: 1, mode: 'idle', timer: 0, walk: 0, sprinting: false,
-      barkCooldown: 0, barkAnim: 0, barks: [], barkMeter: 0, napTicks: 0, lastBark: 0, quietStreak: 0, lastTile: -1, bladder: 30, bowels: 10,
+      barkCooldown: 0, barkAnim: 0, barks: [], barkMeter: 0, napTicks: 0, lastBark: 0, quietStreak: 0, lastTile: -1, bladder: 30, bowels: 10, stink: 0,
     },
     squirrels: [],
     burglar: null,
@@ -406,6 +435,9 @@ function reset() {
     food: true,
     burger: false,
     nextSquirrel: 180,
+    nextRabbit: 1800,
+    nextSkunk: 600,
+    skunk: null,
     nextBurglar: 1200,
     nextFriend: 480,
   };
@@ -487,7 +519,7 @@ function wear(x, y, amount, cause) {
   return 'worn';
 }
 
-const isGarden = t => t === 'P' || t === 'M';
+const isGarden = t => t === 'P' || t === 'M' || t === 'L';
 
 const dogFeet = d => ({ x: d.x + 16, y: d.y + 21 });
 const dogBox = d => ({ x: d.x + 4, y: d.y + 6, w: 24, h: 18 });
@@ -757,6 +789,11 @@ function bark() {
     }
   }
 
+  if (state.skunk && dist(cx, cy, state.skunk.x, state.skunk.y) < STINK.spookRadius) {
+    hadTarget = true;
+    spookSkunk(state.skunk);
+  }
+
   for (const p of state.people) {
     if (p.hidden || dist(cx, cy, p.x + 12, p.y + 16) >= 80) continue;
     hadTarget = true;
@@ -957,7 +994,7 @@ function trample() {
   const tomato = MAP[Math.floor(fy / TILE)][Math.floor(fx / TILE)] === 'M';
   damage(fx, fy, 'x');
   if (tomato) award(POINTS.trampleTomato, 'TOMATOES', fx, d.y - 10);
-  else award(POINTS.trampleGarden, 'PLANTS', fx, d.y - 10);
+  else award(POINTS.trampleGarden, MAP[Math.floor(fy / TILE)][Math.floor(fx / TILE)] === 'L' ? 'LETTUCE' : 'PLANTS', fx, d.y - 10);
   SFX.bad();
 }
 
@@ -973,6 +1010,7 @@ function updateDog() {
   d.barkCooldown = Math.max(0, d.barkCooldown - 1);
   d.barkMeter = Math.max(0, d.barkMeter - BARK_METER.drain);
   rewardQuiet(d);
+  updateStink(d);
   d.bladder = Math.min(100, d.bladder + BLADDER.fillPerTick);
   if (d.bladder >= 100 && !busy(d)) {
     d.mode = 'pee';
@@ -1047,10 +1085,30 @@ function randomYardPoint() {
   return { x: YARD_X + 24 + Math.random() * (W - YARD_X - 48), y: 30 + Math.random() * 130 };
 }
 
+const CRITTERS = {
+  squirrel: {
+    label: 'SQUIRREL', eats: 'PM', hours: [6, 20], munch: SQUIRREL_MUNCH_TICKS, max: 2,
+    caught: () => POINTS.squirrel, ate: () => POINTS.squirrelAte,
+    roam: SPEED.squirrelRoam, flee: SPEED.squirrelFlee, scared: SPEED.squirrelScared, home: SPEED.squirrelHome,
+    homes: () => TREES,
+  },
+  rabbit: {
+    label: 'RABBIT', eats: 'L', hours: [6, 21], munch: 120, max: 1,
+    caught: () => POINTS.rabbit, ate: () => POINTS.rabbitAte,
+    roam: SPEED.rabbitRoam, flee: SPEED.rabbitFlee, scared: SPEED.rabbitScared, home: SPEED.rabbitHome,
+    homes: () => [2, 4, 6, 8, 10].map(r => ({ x: YARD_X + 4, y: r * TILE + 8 })),
+  },
+};
+const critterOut = kind => {
+  const [open, close] = CRITTERS[kind].hours;
+  return hour() >= open && hour() < close;
+};
+
 function pickSquirrelTarget(s) {
+  const { eats } = CRITTERS[s.kind];
   const garden = [];
   state.tiles.forEach((row, r) => row.forEach((ch, c) => {
-    if (isGarden(ch)) garden.push({ x: c * TILE + 8, y: r * TILE + 8 });
+    if (eats.includes(ch)) garden.push({ x: c * TILE + 8, y: r * TILE + 8 });
   }));
   const goForFood = garden.length && Math.random() < 0.5;
   const p = goForFood ? garden[Math.floor(Math.random() * garden.length)] : randomYardPoint();
@@ -1058,17 +1116,20 @@ function pickSquirrelTarget(s) {
   s.ty = p.y;
 }
 
-function spawnSquirrel() {
-  const home = TREES[Math.floor(Math.random() * TREES.length)];
-  const s = { x: home.x, y: home.y, home, dir: 1, life: 0, scared: 0, eating: 0 };
+function spawnCritter(kind) {
+  const homes = CRITTERS[kind].homes();
+  const home = homes[Math.floor(Math.random() * homes.length)];
+  const s = { kind, x: home.x, y: home.y, home, dir: 1, life: 0, scared: 0, eating: 0 };
   pickSquirrelTarget(s);
   state.squirrels.push(s);
+  log(kind);
 }
+const spawnSquirrel = () => spawnCritter('squirrel');
 
 function finishMunching(s) {
-  if (!isGarden(tileAt(s.x, s.y))) return;
+  if (!CRITTERS[s.kind].eats.includes(tileAt(s.x, s.y))) return;
   damage(s.x, s.y, 'x');
-  award(POINTS.squirrelAte, 'MUNCHED', s.x, s.y - 18);
+  award(CRITTERS[s.kind].ate(), 'MUNCHED', s.x, s.y - 18);
 }
 
 function updateSquirrels() {
@@ -1078,6 +1139,7 @@ function updateSquirrels() {
   const dcy = d.y + 14;
 
   for (const s of state.squirrels) {
+    const kind = CRITTERS[s.kind];
     s.life++;
     s.scared = Math.max(0, s.scared - 1);
     const near = dist(dcx, dcy, s.x, s.y);
@@ -1089,38 +1151,82 @@ function updateSquirrels() {
       }
       const away = near || 1;
       const jitter = Math.sin(s.life / 9) * 20;
-      const speed = s.scared ? SPEED.squirrelScared : SPEED.squirrelFlee;
+      const speed = s.scared ? kind.scared : kind.flee;
       moveToward(s, s.x + ((s.x - dcx) / away) * 30 + jitter, s.y + ((s.y - dcy) / away) * 30 - jitter, speed);
     } else if (s.eating > 0) {
       if (--s.eating === 0) finishMunching(s);
-    } else if (s.life > 600 || isNight()) {
-      moveToward(s, s.home.x, s.home.y, SPEED.squirrelHome);
+    } else if (s.life > 600 || !critterOut(s.kind)) {
+      moveToward(s, s.home.x, s.home.y, kind.home);
       if (dist(s.x, s.y, s.home.x, s.home.y) < 2) {
         s.gone = true;
         say('got away', s.x + (s.home.x < W / 2 ? 30 : -30), s.y + 6);
       }
     } else {
       if (dist(s.x, s.y, s.tx, s.ty) < 3) {
-        if (isGarden(tileAt(s.x, s.y))) {
-          s.eating = SQUIRREL_MUNCH_TICKS;
+        if (kind.eats.includes(tileAt(s.x, s.y))) {
+          s.eating = kind.munch;
           say('munch', s.x, s.y - 18);
         }
         pickSquirrelTarget(s);
       } else {
-        moveToward(s, s.tx, s.ty, SPEED.squirrelRoam);
+        moveToward(s, s.tx, s.ty, kind.roam);
       }
     }
 
-    s.x = clamp(s.x, YARD_X + 8, W - 8);
+    s.x = clamp(s.x, YARD_X + 4, W - 8);
     s.y = clamp(s.y, 20, ROWS * TILE - 24);
 
     if (!s.gone && awake && overlap(dogBox(d), { x: s.x - 7, y: s.y - 5, w: 14, h: 11 })) {
       s.gone = true;
-      award(POINTS.squirrel, 'SQUIRREL', s.x, s.y - 18);
+      award(kind.caught(), kind.label, s.x, s.y - 18);
       SFX.great();
     }
   }
   state.squirrels = state.squirrels.filter(s => !s.gone);
+}
+
+function spawnSkunk() {
+  const edges = [YARD_X + 4, W - 8];
+  const home = { x: edges[Math.floor(Math.random() * 2)], y: (3 + Math.floor(Math.random() * 6)) * TILE + 8 };
+  state.skunk = { ...home, home, dir: 1, life: 0, target: randomYardPoint(), leaving: false };
+  log('skunk');
+}
+
+function spookSkunk(k) {
+  if (k.leaving) return;
+  k.leaving = true;
+  const d = state.dog;
+  d.stink = STINK.ticks;
+  say('PEE-YEW!', d.x + 16, d.y - 14, '#9be37a');
+  banner('SKUNKED!');
+  SFX.bad();
+  log('skunked');
+  for (let i = 0; i < 24; i++) state.particles.push({ x: k.x, y: k.y - 4, vx: (Math.random() - 0.5) * 3, vy: -Math.random() * 2, t: 40, color: '#9be37a', floats: true });
+}
+
+function updateSkunk() {
+  const k = state.skunk;
+  if (!k) return;
+  const d = state.dog;
+  k.life++;
+  if (!k.leaving && (k.life > STINK.stays || !isNight())) k.leaving = true;
+  if (k.leaving) {
+    moveToward(k, k.home.x, k.home.y, SPEED.skunkLeaving);
+    if (dist(k.x, k.y, k.home.x, k.home.y) < 2) state.skunk = null;
+    return;
+  }
+  if (dist(k.x, k.y, k.target.x, k.target.y) < 3) k.target = randomYardPoint();
+  moveToward(k, k.target.x, k.target.y, SPEED.skunk);
+  if (d.mode === 'walk' && dist(d.x + 16, d.y + 16, k.x, k.y) < STINK.touchRadius) spookSkunk(k);
+}
+
+function updateStink(d) {
+  if (d.stink <= 0) return;
+  d.stink--;
+  if (d.stink % STINK.every === 0) award(POINTS.stinky, 'STINKY', d.x + 16, d.y - 10);
+  if (state.tick % 6 === 0) {
+    state.particles.push({ x: d.x + 6 + Math.random() * 20, y: d.y + 4, vx: (Math.random() - 0.5) * 0.4, vy: -0.4, t: 30, color: '#9be37a', floats: true });
+  }
 }
 
 function spawnBurglar(sneaky = false) {
@@ -1354,11 +1460,21 @@ function updateClock() {
 
 const isNight = () => hour() < 6 || hour() >= 20;
 
+const count = kind => state.squirrels.filter(s => s.kind === kind).length;
+
 function updateSpawns() {
   const night = isNight();
   if (--state.nextSquirrel <= 0) {
-    if (!night && state.squirrels.length < 2) spawnSquirrel();
+    if (critterOut('squirrel') && count('squirrel') < CRITTERS.squirrel.max) spawnCritter('squirrel');
     state.nextSquirrel = between(SPAWN.squirrel);
+  }
+  if (--state.nextRabbit <= 0) {
+    if (critterOut('rabbit') && count('rabbit') < CRITTERS.rabbit.max) spawnCritter('rabbit');
+    state.nextRabbit = between(SPAWN.rabbit);
+  }
+  if (!state.skunk && --state.nextSkunk <= 0) {
+    if (night) spawnSkunk();
+    state.nextSkunk = between(SPAWN.skunk);
   }
   state.nextBurglar -= night ? SPAWN.nightBurglars - 1 : 0;
   if (!state.burglar && --state.nextBurglar <= 0) {
@@ -1407,6 +1523,7 @@ function update() {
   updateClock();
   updateDog();
   updateSquirrels();
+  updateSkunk();
   updateBurglar();
   updatePeople();
   updateRegrow();
@@ -1533,6 +1650,14 @@ const TILE_ART = {
     px(g, x + 3, y + 2, 2, 2, flower);
     px(g, x + 7, y + 6, 1, 1, flower);
     px(g, x + 12, y + 9, 2, 2, flower);
+  },
+  L(g, x, y, c, r) {
+    soil(g, x, y, c, r);
+    for (const [lx, ly] of [[5, 5], [11, 11]]) {
+      blob(g, x + lx, y + ly, 4, '#5cb85c');
+      blob(g, x + lx, y + ly, 2, '#9be37a');
+      px(g, x + lx - 1, y + ly - 1, 2, 2, '#d4f7a8');
+    }
   },
   M(g, x, y, c, r) {
     soil(g, x, y, c, r);
@@ -1739,7 +1864,13 @@ function drawDog() {
 function drawSquirrel(s) {
   const hop = s.eating > 0 ? -((s.eating >> 2) % 2) : s.life % 16 < 8 ? 0 : -2;
   shadow(s.x - 6, s.y + 6, 12);
-  sprite(SPR.squirrel[s.dir > 0 ? 'R' : 'L'], s.x - 8, s.y - 8 + hop);
+  sprite(SPR[s.kind][s.dir > 0 ? 'R' : 'L'], s.x - 8, s.y - 8 + hop);
+}
+
+function drawSkunk(k) {
+  const waddle = k.life % 20 < 10 ? 0 : -1;
+  shadow(k.x - 10, k.y + 6, 20);
+  sprite(SPR.skunk[k.dir > 0 ? 'R' : 'L'], k.x - 12, k.y - 8 + waddle);
 }
 
 function drawPerson(p, name, mark) {
@@ -1910,6 +2041,7 @@ function draw() {
   const actors = [
     { y: state.dog.y + 24, draw: drawDog },
     ...state.squirrels.map(s => ({ y: s.y + 8, draw: () => drawSquirrel(s) })),
+    ...(state.skunk ? [{ y: state.skunk.y + 8, draw: () => drawSkunk(state.skunk) }] : []),
     ...seen.map(p => ({ y: p.y + 32, draw: () => drawFriend(p) })),
     ...(b && !b.hidden ? [{ y: b.y + 32, draw: () => drawPerson(b, 'burglar', b.frozen > 0 ? '!!' : '') }] : []),
   ];

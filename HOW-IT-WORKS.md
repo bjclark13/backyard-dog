@@ -82,7 +82,7 @@ To change how the dog looks, edit the letters. If your dog has a gray muzzle, pu
 // Neighbor side         Our side
   'NFFFF' + 'FFFFFFFGGFFFFFFF',   // N neighbor's house, F fence, G gate
   'NqqqV' + 'T..............T',   // q neighbor's yard, V fence between, T trees
-  'OqqqV' + '.PP...MMMM...PP.',   // O neighbor's door, P plants, M tomatoes
+  'OqqqV' + '.LL...MMMM...PP.',   // O neighbor's door, L lettuce, M tomatoes, P plants
   'NFFFF' + 'HHHHHHHDDHHHHHHH',   // H our house, D back door
 ```
 
@@ -140,7 +140,8 @@ Modes also decide what touching means. Running into a friend while in `walk` mod
 
 | Time | What changes |
 |---|---|
-| 8pm–6am | squirrels stop spawning and any still out head home; burglars come 2× as often (`SPAWN.nightBurglars`) |
+| 8pm–6am | squirrels stop spawning and any still out head home; burglars come 2× as often (`SPAWN.nightBurglars`); a skunk may wander in |
+| 6am–9pm | rabbits are out (`CRITTERS.rabbit.hours`), so they linger past dusk |
 | 7am, 6pm | the food bowl fills (`MEALS`) |
 | 12–2pm, 5–7pm | a burger sits on the grill (`COOKOUTS`) |
 | midnight | the day counter goes up, and if `tidyToday` is still true, you get the tidy-yard bonus |
@@ -216,7 +217,19 @@ Finally, a step is only taken if the feet would land on a walkable tile (`person
 
 **Scaring someone off** replaces the path with a single waypoint, their exit, and makes them run 2.5× faster (`scareOff()`). Each person counts the barks aimed at them (`barked`). Friends run off at 2 barks and burglars at 3 (`NERVE`).
 
-**Squirrels** don't follow paths. They pick a target as they go:
+**Critters** (squirrels and rabbits) share one set of code. Each kind is a row in `CRITTERS`: what it eats, when it's out, its four speeds, where it lives, and its points. `updateSquirrels()` runs the same brain for both and reads the numbers from the row. This is **data-driven design**: a new animal is mostly a new row plus a sprite, not a new function.
+
+| | squirrel | rabbit |
+|---|---|---|
+| eats | plants `P`, tomatoes `M` | lettuce `L` only |
+| lives | the two small trees | under the left fence |
+| fleeing speed | 2.2 | 2.6 (your chase is 2.8) |
+| how often | every 8–15s | every 40–70s |
+| caught / ate | +50 / −5 | +100 / −10 |
+
+**The skunk** has its own small brain (`updateSkunk()`), because it doesn't eat or flee. It comes in from a fence edge at night, wanders slowly, and leaves at dawn or after 40 seconds. Barking within 80px or walking into it sets `dog.stink`, which costs −2 every 2 seconds for 2 minutes and puffs green particles. A napping dog doesn't bother it. Spraying the stink as a timer instead of one big hit is a **damage-over-time** effect: the same −120 feels different spread out, and it keeps reminding you.
+
+The movement rules below apply to both critters:
 
 - **Roaming:** half the time a random spot, half the time a plant (`pickSquirrelTarget()`).
 - **Fleeing:** the point opposite the dog.
@@ -288,6 +301,7 @@ All the values are in `POINTS` at the top of `game.js`:
 | Scare a burglar off (3 barks) | +100, plus up to +300 for speed |
 | Burglar steps in poop | +150 |
 | Burglar blocked by holes | +100 |
+| Catch a rabbit | +100 |
 | Catch a squirrel | +50 |
 | Pee with the bladder meter half full or more | +20 |
 | Eat dinner from the food bowl | +50 |
@@ -299,7 +313,8 @@ All the values are in `POINTS` at the top of `game.js`:
 | Napping | +1 / sec |
 | Stay quiet, every 10s without a bark | +5, +10, ... up to +25 |
 | Tidy yard: a whole day with no trampling or digging | +500 at midnight |
-| Squirrel eats a plant | −5 |
+| Squirrel eats a plant / rabbit eats lettuce | −5 / −10 |
+| Spook a skunk | −2 every 2s for 2 min (−120) |
 | Trample plants / tomatoes | −30 / −50 |
 | Wear grass down to mud (6 wear: 1 per walk, 2 per run, 3 per pee) | −5 |
 | Pee kills worn grass (a pee spot or a worn path) | −20 |
@@ -308,7 +323,7 @@ All the values are in `POINTS` at the top of `game.js`:
 | Dig a hole / dig the garden | −15 / −25 |
 | Bark at nothing 4+ times in 5s | −10 |
 | Bark at a friend | −50 each |
-| Burglar gets inside | −200 |
+| Burglar gets inside | −1000 |
 | Jump on a friend | −250 |
 | Eat the burger off the grill | −300 |
 | **Fill the bark meter** | **BAD DOG: score to 0** |
