@@ -326,7 +326,7 @@ All the values are in `POINTS` at the top of `game.js`:
 | Burglar gets inside | −1000 |
 | Jump on a friend | −250 |
 | Eat the burger off the grill | −300 |
-| **Fill the bark meter** | **BAD DOG: score to 0** |
+| **Fill the bark meter** | **BAD DOG: score to 0, or stays put if it's already below 0** |
 
 **Bad dog is slow.** When the score is below zero, `dogPace()` drops the dog to 60% speed (`BAD_DOG_PACE`). Everyone else keeps their normal speed, so digging yourself into a hole makes it harder to climb out. The halo is the mirror image: it speeds *everything* up.
 

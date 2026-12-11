@@ -550,7 +550,7 @@ function banner(text, t = 120) {
 }
 
 function badDog(reason, x, y) {
-  state.score = 0;
+  state.score = Math.min(state.score, 0);
   state.dog.barkMeter = 0;
   state.haloEarned = false;
   state.legendEarned = false;
