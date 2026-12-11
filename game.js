@@ -384,7 +384,7 @@ function reset() {
     tiles: MAP.map(row => [...row]),
     bgDirty: true,
     dog: {
-      x: 192, y: 140, dir: 1, mode: 'idle', timer: 0, walk: 0, sprinting: false,
+      x: 192, y: 100, dir: 1, mode: 'idle', timer: 0, walk: 0, sprinting: false,
       barkCooldown: 0, barkAnim: 0, barks: [], barkMeter: 0, napTicks: 0, lastBark: 0, quietStreak: 0, lastTile: -1, bladder: 30, bowels: 10,
     },
     squirrels: [],
