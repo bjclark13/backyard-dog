@@ -65,7 +65,7 @@ const AVOID_RADIUS = 44;
 const HEARING_RANGE = 120;
 
 // Neighbor side: N their house, O their door, q their yard, V fence between yards.
-// Our side: F fence, G gate, T tree, P plants, M tomatoes, H house, D back door, . grass
+// Our side: F fence, G gate, T tree, P plants, M tomatoes, H house, D back door, K deck, . grass
 const MAP = [
   'NFFFF' + 'FFFFFFFGGFFFFFFF',
   'NqqqV' + 'T..............T',
@@ -76,8 +76,8 @@ const MAP = [
   'OqqqV' + '.PP...MMMM...PP.',
   'NqqqV' + '.PP..........PP.',
   'NqqqV' + '.PP..........PP.',
-  'NqqqV' + '................',
-  'NqqqV' + '................',
+  'NqqqV' + '.......KKKKKKKKK',
+  'NqqqV' + '.......KKKKKKKKK',
   'NFFFF' + 'HHHHHHHDDHHHHHHH',
 ];
 const SOLID = 'FGHDTNOqV';
@@ -477,7 +477,7 @@ function moveToward(e, tx, ty, baseSpeed) {
   if (Math.abs(dx) > 0.5) e.dir = Math.sign(dx);
 }
 
-const PEOPLE_WALK_ON = '.hlwGDqO';
+const PEOPLE_WALK_ON = '.hlwKGDqO';
 
 function feetTile(p) {
   return {
@@ -755,7 +755,7 @@ function finishAction() {
       damage(fx, fy, 'x');
       award(POINTS.digGarden, 'GARDEN', fx, d.y - 10);
     } else {
-      award(POINTS.digAgain, 'DIRT', fx, d.y - 10);
+      award(POINTS.digAgain, t === 'K' ? 'SCRATCHED DECK' : 'DIRT', fx, d.y - 10);
     }
     SFX.bad();
   }
@@ -1242,6 +1242,19 @@ const TILE_ART = {
       const h = hash(c, r, i, 17);
       px(g, x + (h % 15), y + ((h >> 4) % 14), 1, 2, '#6e9a3a');
     }
+  },
+  K(g, x, y, c, r) {
+    px(g, x, y, 16, 16, '#b8814a');
+    for (let i = 3; i < 16; i += 4) px(g, x, y + i, 16, 1, '#8a5a2b');
+    for (let row = 0; row < 4; row++) {
+      const seam = (hash(c, row) % 10) + 3;
+      px(g, x + seam, y + row * 4, 1, 3, '#8a5a2b');
+    }
+    if (MAP[r - 1][c] !== 'K') {
+      px(g, x, y, 16, 2, '#6b4423');
+      if (c % 3 === 0) px(g, x + 6, y, 3, 4, '#5a3a1e');
+    }
+    if (MAP[r][c - 1] !== 'K') px(g, x, y, 2, 16, '#6b4423');
   },
   H: house,
   D(g, x, y, c, r) {
