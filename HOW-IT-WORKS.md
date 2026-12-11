@@ -312,7 +312,7 @@ All the values are in `POINTS` at the top of `game.js`:
 | Drink from the water bowl | +15 |
 | Scare a squirrel off a plant it's eating | +25 |
 | Bark at a burglar | +25 |
-| Get pets from a friend (once each) | +50 |
+| Get pets from a friend (once each; the kid every 15s, `PET_AGAIN_TICKS`) | +50 |
 | Get pets from a burglar | −100 |
 | Napping | +1 / sec |
 | Stay quiet, every 10s without a bark | +5, +10, ... up to +25 |

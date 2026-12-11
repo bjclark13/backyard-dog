@@ -914,6 +914,8 @@ function toggleNap() {
   d.napTicks = 0;
 }
 
+const PET_AGAIN_TICKS = { kid: 900 };
+
 function askForPets() {
   const d = state.dog;
   const cx = d.x + 16;
@@ -922,8 +924,10 @@ function askForPets() {
 
   const friend = state.people.find(inReach);
   if (friend) {
-    if (friend.petted) return say('already petted', cx, d.y - 10);
-    friend.petted = true;
+    const again = PET_AGAIN_TICKS[friend.kind];
+    const ready = friend.pettedAt === undefined || (again && state.tick - friend.pettedAt >= again);
+    if (!ready) return say(again ? 'in a bit' : 'already petted', cx, d.y - 10);
+    friend.pettedAt = state.tick;
     award(POINTS.pets, 'PETS', friend.x + 12, friend.y - 10);
     for (let i = 0; i < 3; i++) state.hearts.push({ x: cx - 10 + i * 8, y: d.y - 4 - i * 4, t: 60 });
     SFX.good();
