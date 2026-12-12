@@ -177,7 +177,7 @@ Two numbers make this a real choice rather than a free win. If about 1 in 3 nois
 
 The neighbor's house door always goes `*creak*`, because that noise can only be the neighbor. Barking it away still costs −150. But half the time the neighbor comes around the side of our house instead, waits by our back door, and leaves the same way. From the side they make the same random noises a burglar does, so a noise at the side is a gamble too.
 
-**Rachel** is the owner. She comes out the back door between 9am and 6pm, but only rarely: each time a friend is picked she stays in the running 30% of the time (`RACHEL.chance`), so she's about 1 in 20 daytime visits. Sit next to her (S/P) and it's `WALKIES!`: she heads for the gate, the dog follows (`walkies()`, with the dog in the busy `walkies` mode so no other controls work), and they're gone for 8 seconds (`RACHEL.walkTicks`). Nothing new spawns while you're out. When you come back, `comeHome()` copies `MAP` back into `state.tiles` and clears the regrow timers and grass wear, so every hole, trampled bed and dug-up plant is fixed. Poop and puddles stay, because those are your defenses. Scaring her off by any means calls `badDog(..., true)`, which flips a positive score negative or doubles a negative one.
+**Rachel** is the owner. She comes out the back door between 9am and 6pm, but only rarely: each time a friend is picked she stays in the running 30% of the time (`RACHEL.chance`), so she's about 1 in 20 daytime visits. Sit next to her (S/P) and it's `WALKIES!`: she heads for the gate, the dog follows (`walkies()`, with the dog in the busy `walkies` mode so no other controls work), and they're gone for 8 seconds (`RACHEL.walkTicks`). Nothing new spawns while you're out. When you come back, `comeHome()` copies `MAP` back into `state.tiles` and clears the regrow timers and grass wear, so every hole, trampled bed and dug-up plant is fixed. A negative score also goes back to 0 (`FRESH START`). Poop and puddles stay, because those are your defenses. Scaring her off by any means calls `badDog(..., true)`, which flips a positive score negative or doubles a negative one.
 
 Whenever the dog gets a BAD DOG, Rachel peeks out the back door for a second and a half (`state.peek`, drawn by `drawPeek()`). It's only a drawing, so she doesn't interact with anything. If Rachel or Sophie steps in your poop, it costs −500 (`poopOnFamily`) instead of −100.
 
@@ -329,7 +329,7 @@ All the values are in `POINTS` at the top of `game.js`:
 | Sit for pets while stinky (uses up that friend's pets) | −50 |
 | Summer: thirsty, 40s without a drink | −2 every 2s |
 | Fall harvest: each healthy bed tile or sunflower when winter starts | +5 |
-| Sit by Rachel: a walk that resets the yard (`comeHome()`) | no points, all damage undone |
+| Sit by Rachel: a walk that resets the yard (`comeHome()`) | all damage undone, and a negative score goes back to 0 |
 | Get pets from a burglar | −100 |
 | Napping | +1 / sec |
 | Stay quiet, every 10s without a bark | +5, +10, ... up to +25 |

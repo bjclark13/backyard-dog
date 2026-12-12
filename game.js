@@ -1167,7 +1167,9 @@ function comeHome(d) {
   state.bgDirty = true;
   state.mapVersion++;
   Object.assign(d, { mode: 'idle', x: GATE_X - 16, y: TILE + 2, dir: 1, bladder: 0, barkMeter: 0 });
-  banner('BACK FROM A WALK! YARD GOOD AS NEW', 180);
+  const wasNegative = state.score < 0;
+  state.score = Math.max(state.score, 0);
+  banner(wasNegative ? 'BACK FROM A WALK! FRESH START' : 'BACK FROM A WALK! YARD GOOD AS NEW', 180);
   SFX.great();
 }
 
