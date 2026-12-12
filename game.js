@@ -128,7 +128,7 @@ const HEARING_RANGE = 120;
 // Our side: F fence, G gate, T tree, P plants, L lettuce, M tomatoes, H house, W window, D back door, K deck, R grill, . grass
 const GARDEN_MAP = [
   'NFFFF' + 'FFFFFFFGGFFFFFFF',
-  'NqqqV' + 'T...BB.........T',
+  'NqqqV' + 'T...B.B........T',
   'NqqqV' + '................',
   'NqqqV' + '.LL..........PP.',
   'NqqqV' + '.LL..........PP.',
@@ -142,7 +142,7 @@ const GARDEN_MAP = [
 ];
 const TOUCH_GARDEN_MAP = [
   'NFFFF' + 'FFFFFFFGGFFFFFFF',
-  'NqqqV' + 'T...BB.........T',
+  'NqqqV' + 'T...B.B........T',
   'NqqqV' + '................',
   'NqqqV' + '.LL...........P.',
   'NqqqV' + '.LL...........P.',
