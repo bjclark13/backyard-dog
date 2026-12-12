@@ -128,7 +128,7 @@ const HEARING_RANGE = 120;
 // Our side: F fence, G gate, T tree, P plants, L lettuce, M tomatoes, H house, W window, D back door, K deck, R grill, . grass
 const GARDEN_MAP = [
   'NFFFF' + 'FFFFFFFGGFFFFFFF',
-  'NqqqV' + 'T..............T',
+  'NqqqV' + 'TBB............T',
   'NqqqV' + '................',
   'NqqqV' + '.LL..........PP.',
   'NqqqV' + '.LL..........PP.',
@@ -142,7 +142,7 @@ const GARDEN_MAP = [
 ];
 const TOUCH_GARDEN_MAP = [
   'NFFFF' + 'FFFFFFFGGFFFFFFF',
-  'NqqqV' + 'T..............T',
+  'NqqqV' + 'TBB............T',
   'NqqqV' + '................',
   'NqqqV' + '.LL...........P.',
   'NqqqV' + '.LL...........P.',
@@ -155,7 +155,7 @@ const TOUCH_GARDEN_MAP = [
   'NFFFF' + 'HHWWHHHDDHHHHHHH',
 ];
 const MAP = document.documentElement.classList.contains?.('touch') ? TOUCH_GARDEN_MAP : GARDEN_MAP;
-const SOLID = 'FGHDWTNOqVR';
+const SOLID = 'FGHDWTNOqVRB';
 
 const TREES = [{ x: YARD_X + 8, y: 22 }, { x: W - 8, y: 22 }];
 const GATE_SPOT = { x: GATE_X - 12, y: -16 };
@@ -1908,6 +1908,17 @@ const TILE_ART = {
   T(g, x, y, c, r) {
     grass(g, x, y, c, r);
     px(g, x + 6, y + 4, 4, 12, '#6b4423');
+  },
+  B(g, x, y, c, r) {
+    grass(g, x, y, c, r);
+    blob(g, x + 8, y + 9, 7, '#2f6e34');
+    blob(g, x + 6, y + 7, 4, '#3f8a3a');
+    for (const [lx, ly] of [[4, 4], [10, 3], [13, 8], [5, 11], [10, 12]]) {
+      const tall = hash(c, r, lx) % 2;
+      px(g, x + lx - 1, y + ly - tall, 3, 3 + tall, '#9a6fc8');
+      px(g, x + lx, y + ly - 1 - tall, 1, 1, '#c9a8ec');
+      px(g, x + lx - 1, y + ly + 2, 1, 1, '#7a4fa8');
+    }
   },
   P(g, x, y, c, r) {
     soil(g, x, y, c, r);

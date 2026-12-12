@@ -81,7 +81,7 @@ To change how the dog looks, edit the letters. If your dog has a gray muzzle, pu
 ```js
 // Neighbor side         Our side
   'NFFFF' + 'FFFFFFFGGFFFFFFF',   // N neighbor's house, F fence, G gate
-  'NqqqV' + 'T..............T',   // q neighbor's yard, V fence between, T trees
+  'NqqqV' + 'TBB............T',   // q neighbor's yard, V fence between, T trees, B lilacs
   'OqqqV' + '.LL...MMMM...PP.',   // O neighbor's door, L lettuce, M tomatoes, P plants
   'NFFFF' + 'HHHHHHHDDHHHHHHH',   // H our house, D back door
 ```
@@ -90,7 +90,7 @@ The map is a 21×12 grid of 16-pixel tiles. Each letter has a drawing function i
 
 - **A smaller garden on phones.** Steering with a thumb is less precise than with arrow keys, so phones get `TOUCH_GARDEN_MAP`: the same yard with 16 plant tiles instead of 36. `MAP` picks one at load time from the `touch` class that `index.html` sets before `game.js` runs. The phone map only turns plant tiles into grass and never moves anything. Every route, spawn point, and wander point that works on grass still works, so nothing else had to change.
 - **Pre-rendering.** The yard is painted once onto a hidden canvas (`bg`) and copied each frame. It's only repainted when `state.bgDirty` is true.
-- **Solid tiles.** `SOLID = 'FGHDTNOqV'` lists the tiles the dog can't enter. The neighbor's yard (`q`) is solid, which keeps the dog on our side of the fence.
+- **Solid tiles.** `SOLID = 'FGHDWTNOqVRB'` lists the tiles the dog can't enter. The neighbor's yard (`q`) is solid, which keeps the dog on our side of the fence.
 - **The map can change.** Trampling or a hungry squirrel turns `M` into `x` (torn-up dirt), and digging turns `.` into `h` (a hole).
 - **Grass wears down.** Every grass tile has one damage count in `state.wear`, and `wear(x, y, amount, cause)` is the only thing that adds to it. Walking into a tile adds 1, running adds 2, and a pee adds 3. At 3 the tile thins, and at 6 it dies. The *cause* only picks the look: walking makes `l` then `w` (mud), and pee makes `y` then `z` (dead straw). So pee and paws stack: pee on a path you've worn thin and it dies, or run across a pee spot and it turns to mud. The dog only counts as entering when its feet move to a *new* tile (`lastTile`), so standing still or wiggling inside a tile doesn't wear anything.
 - **The map heals.** `damage()` changes a tile and also adds a timer to `state.regrow`. Halfway through, `x` becomes `s` (sprouts). When the timer ends, the tile goes back to whatever the original `MAP` had there. The original map never changes, so it doubles as the "how it should look" copy. Digging up a plant is the exception: `damage(x, y, 'u', false)` skips the timer, so the bed stays an empty pit (`u`) until you restart. Trampled, peed-on, or nibbled plants still grow back.
