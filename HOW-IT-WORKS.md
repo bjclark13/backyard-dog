@@ -343,7 +343,7 @@ All the values are in `POINTS` at the top of `game.js`:
 | Bark at nothing 4+ times in 5s | −10 |
 | Any bark at night (8pm–6am, `isNight()`) | −5 |
 | Bark at a friend | −50 each |
-| Burglar gets inside | −1000 |
+| Burglar gets inside (takes any package at the door; packages stay about 3 game hours, `PACKAGE_TICKS`) | −1000, or −1500 with a package (`robbedPackage`) |
 | Jump on a friend (head-first, moving toward them: `jumpedOn()`) | −250 |
 | Eat the burger off the grill (1 in 5: WORTH IT, +1000) | −300 |
 | **Fill the bark meter** | **BAD DOG: score to 0, or stays put if it's already below 0** |

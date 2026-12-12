@@ -82,6 +82,7 @@ const POINTS = {
   scaredOffUnseenFriend: -150,
   robbed: -1000,
   robbedGifts: -2000,
+  robbedPackage: -1500,
   poopOnFriend: -100,
   poopOnFamily: -500,
   friendTripped: -50,
@@ -92,6 +93,7 @@ const BARK_METER = { perBark: 12, atNothing: 6, atFriend: 12, drain: 0.1, warn: 
 const CLOCK = { minutesPerTick: 0.06, lateNightVisitsFaster: 2 };
 const RACHEL = { chance: 0.3, walkTicks: 480 };
 const SANTA = { nightChance: 0.7, giftTicks: 6000 };
+const PACKAGE_TICKS = 3000;
 const realMinutes = () => new Date().getHours() * 60 + new Date().getMinutes();
 const HEARING_TICKS = 180;
 const FAST_SCARE_TICKS = 600;
@@ -1660,9 +1662,18 @@ function updateBurglar() {
   } else if (followPath(b, SPEED.burglar * pace)) {
     if (!b.fleeing) {
       const gifts = state.packages.some(g => g.gift);
-      state.packages = state.packages.filter(g => !g.gift);
-      award(gifts ? POINTS.robbedGifts : POINTS.robbed, gifts ? 'STOLE THE GIFTS' : 'ROBBED', b.x + 12, b.y - 10);
-      banner(gifts ? 'THE BURGLAR STOLE THE GIFTS!' : 'BURGLAR GOT IN!');
+      const boxes = state.packages.length > 0;
+      state.packages = [];
+      if (gifts) {
+        award(POINTS.robbedGifts, 'STOLE THE GIFTS', b.x + 12, b.y - 10);
+        banner('THE BURGLAR STOLE THE GIFTS!');
+      } else if (boxes) {
+        award(POINTS.robbedPackage, 'STOLE THE PACKAGE', b.x + 12, b.y - 10);
+        banner('THE BURGLAR STOLE THE PACKAGE!');
+      } else {
+        award(POINTS.robbed, 'ROBBED', b.x + 12, b.y - 10);
+        banner('BURGLAR GOT IN!');
+      }
       SFX.bad();
     }
     state.burglar = null;
@@ -1737,7 +1748,7 @@ function spawnFriend() {
 function dropPackage(p) {
   if (!p.hasBox) return;
   p.hasBox = false;
-  state.packages.push({ x: p.x + 6, y: p.y + 26, ...(p.kind === 'santa' ? { t: SANTA.giftTicks, gift: true } : { t: 900 }) });
+  state.packages.push({ x: p.x + 6, y: p.y + 26, ...(p.kind === 'santa' ? { t: SANTA.giftTicks, gift: true } : { t: PACKAGE_TICKS }) });
 }
 
 function hunt(p, b) {
