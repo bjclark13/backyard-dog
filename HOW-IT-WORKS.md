@@ -81,7 +81,7 @@ To change how the dog looks, edit the letters. If your dog has a gray muzzle, pu
 ```js
 // Neighbor side         Our side
   'NFFFF' + 'FFFFFFFGGFFFFFFF',   // N neighbor's house, F fence, G gate
-  'NqqqV' + 'T...B.B........T',   // q neighbor's yard, V fence between, T trees, B lilacs
+  'NqqqV' + 'T..B.B.........T',   // q neighbor's yard, V fence between, T trees, B lilacs
   'OqqqV' + '.LL...MMMM...PP.',   // O neighbor's door, L lettuce, M tomatoes, P plants
   'NFFFF' + 'HHHHHHHDDHHHHHHH',   // H our house, D back door
 ```
