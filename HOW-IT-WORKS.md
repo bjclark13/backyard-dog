@@ -421,6 +421,8 @@ The leaves are drawn once at startup onto their own small canvas (`canopy`) and 
    - **Spring:** rain showers water fertilized holes for you, and plants grow faster.
    - **Summer:** the water bowl dries out faster, and going too long without a drink costs points (like HOLDING IT, but thirsty).
    - **Fall:** orange trees, falling leaves, and more squirrels.
-   - **Winter:** snow on the ground, plants stop growing, and people slow down in the snow. Skunks don't hibernate: fewer come out during cold snaps, more on milder nights (late winter is their mating season). Rabbits stay active and leave tracks in the snow, and they might go after the garden harder since there's little else to eat.
+   - **Winter:** snow on the ground, and people slow down in it. **Santa only comes in winter.** Skunks don't hibernate: fewer come out during cold snaps, more on milder nights (late winter is their mating season). Rabbits stay active and might go after the garden harder, since there's little else to eat.
+     - **Tracks in the snow:** everyone leaves footprints that fade after a while: the dog, rabbits, visitors and burglars. A burglar's trail shows the route they took, so you can read where the next one will probably go.
+     - **Plants (undecided):** one option is frozen ground plus dormant beds. You can't dig (`too frozen`), so no holes and no planting, but trampling a bed under snow costs nothing. The garden stops being a worry and winter becomes about burglars, made harder by having no holes, and easier by the tracks and slower people.
 
    The visuals are a seasonal grass color in `grass()`, tree colors in `drawBackground()` and the `canopy` canvas, and weather particles drawn before `drawNight()`. Show the season on the second HUD row.
