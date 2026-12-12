@@ -59,6 +59,7 @@
     if (padPointer !== null || (e.clientX > innerWidth / 2) !== flipped) return;
     if (e.target.closest('button, dialog')) return;
     if (!document.documentElement.classList.contains('touch')) return;
+    if (matchMedia('(orientation: portrait)').matches && e.clientY < document.querySelector('canvas').getBoundingClientRect().bottom) return;
     e.preventDefault();
     const radius = pad.getBoundingClientRect().width / 2;
     const room = radius * CHASE_AT + 4;
