@@ -1,4 +1,4 @@
-# Sadie Simulator: how it works
+# Backyard Dog: how it works
 
 Open `index.html` in a browser. There's no build step and nothing to install.
 

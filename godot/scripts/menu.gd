@@ -128,7 +128,7 @@ func label(string: String, x: float, y: float, color := Color.WHITE) -> void:
 
 
 func draw_pause() -> void:
-	label("SADIE SIMULATOR", 132, 18, view.YELLOW)
+	label("BACKYARD DOG", 144, 18, view.YELLOW)
 	label("BEST SCORE %d" % best, 38, 36, Color("bfe9ff"))
 	var list := items()
 	for i in list.size():
