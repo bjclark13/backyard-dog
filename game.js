@@ -2766,7 +2766,11 @@ function drawHud() {
   drawMeter('BARK', 4, 100, d.barkMeter, '#8fd14f', BARK_METER.warn);
   drawUpMeter('PEE', 152, d.bladder, BLADDER.reliefAt, BLADDER.warnAt, ['#8a7a2a', '#ffe14d']);
   drawUpMeter('POO', 190, d.bowels, POOP.readyAt, POOP.warnAt, ['#6b4a2b', '#c8945a']);
-  if (seasonsOn) text(state.raining ? 'RAIN' : season(), W - 4, 15, SEASON_COLORS[season()], 'right');
+  if (seasonsOn) {
+    const label = state.raining ? 'RAIN' : season();
+    const hint = document.documentElement.classList.contains?.('touch') ? '' : ' (Y)';
+    text(label + hint, W - 4, 15, SEASON_COLORS[season()], 'right');
+  }
 }
 
 function drawUpMeter(label, x, value, readyAt, warnAt, [notReady, ready]) {
