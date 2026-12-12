@@ -2673,7 +2673,7 @@ function drawNight() {
 }
 
 function clockText() {
-  const m = Math.floor(state.minutes);
+  const m = Math.floor(state.minutes / 10) * 10;
   const h = Math.floor(m / 60);
   return `${h % 12 || 12}:${String(m % 60).padStart(2, '0')}${h < 12 ? 'AM' : 'PM'}`;
 }
