@@ -417,3 +417,10 @@ The leaves are drawn once at startup onto their own small canvas (`canopy`) and 
 2. **Give the dog a name.** Show it in `drawHud()`.
 3. **Add a bone.** Hide a bone somewhere in the yard that you can dig up, so digging isn't always bad.
 4. **Save a high score** with `localStorage.setItem('best', state.score)`.
+5. **Seasons (Michigan style).** Each new day brings the next season, starting from a random one, instead of using the real date (otherwise you'd never see a change). Ideas for each season:
+   - **Spring:** rain showers water fertilized holes for you, and plants grow faster.
+   - **Summer:** the heat fills the bladder faster.
+   - **Fall:** orange trees, falling leaves, and more squirrels.
+   - **Winter:** snow on the ground, plants stop growing, no rabbits or skunks, and people slow down in the snow.
+
+   The visuals are a seasonal grass color in `grass()`, tree colors in `drawBackground()` and the `canopy` canvas, and weather particles drawn before `drawNight()`. Show the season on the second HUD row.
