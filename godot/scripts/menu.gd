@@ -5,10 +5,12 @@ signal chose(item: String)
 const ROW := 12
 const VISIBLE := 13
 const CONTROLS := [
-	["LEFT STICK", "WALK"], ["ZR (HOLD)", "RUN"], ["ZL OR L", "BARK"], ["A", "SIT FOR PETS"], ["B", "NAP"],
-	["X", "DIG / FILL HOLE"], ["Y", "PEE"], ["R", "POOP"], ["+", "PAUSE"], ["-", "SCORING"], ["", ""],
-	["2ND CONTROLLER +", "LUCY JOINS"],
+	["WALK", "ARROWS", "LEFT STICK"], ["RUN", "HOLD SHIFT", "HOLD ZR"], ["BARK", "SPACE OR B", "ZL OR L"],
+	["SIT FOR PETS", "S OR P", "A"], ["NAP", "N", "B"], ["DIG / FILL", "D", "X"], ["PEE", "E", "Y"], ["POOP", "O", "R"],
+	["PAUSE", "ESC", "+"], ["SCORING", "H", "-"], ["WHO YOU'VE MET", "T", "PAUSE MENU"], ["FULL SCREEN", "F", ""],
+	["LUCY JOINS", "PAUSE MENU", "+ ON 2ND PAD"],
 ]
+const COLUMNS := [38, 160, 256]
 const SCORING := [
 	["GOOD DOG", ""],
 	["Catch a burglar", "+500"], ["Scare him off (3 barks)", "+100 to +400"], ["Block him till he gives up", "+50"],
@@ -123,6 +125,8 @@ func _draw() -> void:
 	draw_rect(Rect2(28, 8, 328, 200), Color("3a1d6e"))
 	if page == "pause":
 		draw_pause()
+	elif page == "controls":
+		draw_controls()
 	else:
 		draw_rows()
 
@@ -140,11 +144,23 @@ func draw_pause() -> void:
 		if i == cursor:
 			label(">", 92, y, view.YELLOW)
 		label(list[i][1], 108, y, view.YELLOW if i == cursor else Color.WHITE)
-	label("A: SELECT   B: BACK", 116, 194, Color("b0a0d8"))
+	label("ENTER/A: SELECT   ESC/B: BACK", 76, 194, Color("b0a0d8"))
+
+
+func draw_controls() -> void:
+	draw_columns(["CONTROLS", "KEYBOARD", "CONTROLLER"], 16, [view.YELLOW, view.YELLOW, view.YELLOW])
+	for i in CONTROLS.size():
+		draw_columns(CONTROLS[i], 30 + i * ROW, [Color.WHITE, Color("bfe9ff"), Color("bfe9ff")])
+	label("ESC/B: BACK", 148, 198, Color("b0a0d8"))
+
+
+func draw_columns(row: Array, y: float, colors: Array) -> void:
+	for i in row.size():
+		label(row[i], COLUMNS[i], y, colors[i])
 
 
 func draw_rows() -> void:
-	label({ controls = "CONTROLS", scoring = "HOW SCORING WORKS", met = "WHO YOU'VE MET" }[page], 38, 16, view.YELLOW)
+	label({ scoring = "HOW SCORING WORKS", met = "WHO YOU'VE MET" }[page], 38, 16, view.YELLOW)
 	var list := rows()
 	for i in mini(VISIBLE, list.size() - scroll):
 		var row: Array = list[scroll + i]
@@ -154,6 +170,6 @@ func draw_rows() -> void:
 		var color := Color("ff9a9a") if row[1].begins_with("-") and page == "scoring" else Color("bfe9ff")
 		label(row[1], 348 - row[1].length() * 8, y, color)
 	if list.size() > VISIBLE:
-		label("UP/DOWN: SCROLL   B: BACK", 92, 198, Color("b0a0d8"))
+		label("UP/DOWN: SCROLL   ESC/B: BACK", 76, 198, Color("b0a0d8"))
 	else:
-		label("B: BACK", 164, 198, Color("b0a0d8"))
+		label("ESC/B: BACK", 148, 198, Color("b0a0d8"))
