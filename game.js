@@ -751,7 +751,7 @@ function moveToward(e, tx, ty, baseSpeed) {
   if (Math.abs(dx) > 0.5) e.dir = Math.sign(dx);
 }
 
-const PEOPLE_WALK_ON = '.hlwyzKGDqOeg';
+const PEOPLE_WALK_ON = '.hlwyzKGDqOegf';
 
 function feetTile(p) {
   return {
@@ -790,7 +790,7 @@ function routeTo(p, target) {
       const ch = state.tiles[next.r][next.c];
       const isGoal = key(next) === key(goal);
       if (!isGoal && !walkable(ch)) continue;
-      const total = cost.get(key(cur)) + 1 + ((ch === 'h' || isSprout(ch)) && !isGoal ? HOLE_DETOUR : 0);
+      const total = cost.get(key(cur)) + 1 + (('hf'.includes(ch) || isSprout(ch)) && !isGoal ? HOLE_DETOUR : 0);
       if (total >= (cost.get(key(next)) ?? Infinity)) continue;
       cost.set(key(next), total);
       cameFrom.set(key(next), cur);
@@ -1151,6 +1151,7 @@ function pee() {
   d.bladder = 0;
   const { x, y } = dogFeet(d);
   const t = tileAt(x, y);
+  if (t === 'f') return plantSeed(x, y);
   if (isSprout(t)) return ruinSprout(x, y);
 
   if (isGarden(t) || t === 's') {
@@ -1186,7 +1187,7 @@ function poop() {
   d.bowels = 0;
   const { x, y } = dogFeet(d);
   const t = tileAt(x, y);
-  if (t === 'h') return plantSeed(x, y);
+  if (t === 'h') return fertilize(x, y);
   if (isSprout(t)) return ruinSprout(x, y);
   if (isGarden(t) || t === 's') {
     damage(x, y, 'x');
@@ -1198,13 +1199,19 @@ function poop() {
   say('plop', x, d.y - 10);
 }
 
+function fertilize(x, y) {
+  setTile(x, y, 'f');
+  say('fertilized', x, y - 30, '#c8945a');
+  SFX.good();
+}
+
 function plantSeed(x, y) {
   const c = Math.floor(x / TILE);
   const r = Math.floor(y / TILE);
   setTile(x, y, 'e');
   state.regrow = state.regrow.filter(g => g.c !== c || g.r !== r);
   state.sprouts.push({ c, r, t: SPROUT.growTicks });
-  say('planted!', x, y - 30, '#8fd14f');
+  say('watered!', x, y - 30, '#8fd14f');
   SFX.good();
 }
 
@@ -1293,7 +1300,7 @@ function finishAction() {
   if (d.mode === 'drink') drink();
   if (d.mode === 'eat') eatFood();
 
-  if (d.mode === 'dig' && tileAt(fx, fy) === 'h') {
+  if (d.mode === 'dig' && 'hf'.includes(tileAt(fx, fy))) {
     fillHole(fx, fy);
     say('filled', fx, d.y - 10);
   } else if (d.mode === 'dig') {
@@ -2108,6 +2115,13 @@ const TILE_ART = {
     blob(g, x + 5, y + 12, 3, '#4a7a3a');
     for (const [lx, ly] of [[3, 14], [8, 9], [12, 13], [6, 4]]) px(g, x + lx, y + ly, 2, 1, '#9a6fc8');
     px(g, x + 10, y + 6, 1, 1, '#c9a8ec');
+  },
+  f(g, x, y, c, r) {
+    grass(g, x, y, c, r);
+    blob(g, x + 8, y + 9, 4, '#6b4423');
+    blob(g, x + 8, y + 9, 3, '#2a180a');
+    px(g, x + 6, y + 8, 3, 2, '#7a4a1e');
+    px(g, x + 9, y + 10, 2, 1, '#7a4a1e');
   },
   e(g, x, y, c, r) {
     grass(g, x, y, c, r);
