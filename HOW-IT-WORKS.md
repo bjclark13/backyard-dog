@@ -334,6 +334,7 @@ All the values are in `POINTS` at the top of `game.js`:
 | A friend steps in poop / trips in a hole (2 trips: they go home) | −100 / −50 |
 | Dig a hole / dig up a plant (gone for good) | −15 / −25 |
 | Bark at nothing 4+ times in 5s | −10 |
+| Any bark at night (8pm–6am, `isNight()`) | −5 |
 | Bark at a friend | −50 each |
 | Burglar gets inside | −1000 |
 | Jump on a friend (head-first, moving toward them: `jumpedOn()`) | −250 |

@@ -51,6 +51,7 @@ const POINTS = {
   digGarden: -25,
   digAgain: -5,
   nuisanceBark: -10,
+  nightBark: -5,
   barkAtFriend: -50,
   jumpOnFriend: -250,
   tidyDay: 500,
@@ -900,6 +901,7 @@ function bark() {
 
   const cx = d.x + 16;
   const cy = d.y + 10;
+  if (isNight()) award(POINTS.nightBark, 'SHH', cx, cy - 22);
   let hadTarget = false;
   let rude = false;
 
