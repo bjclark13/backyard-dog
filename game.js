@@ -64,6 +64,7 @@ const POINTS = {
   rabbitAte: -10,
   catGotAway: -150,
   stinky: -25,
+  stinkyPets: -50,
   holdingIt: -2,
   savedPlant: 25,
   drink: 15,
@@ -588,6 +589,7 @@ function reset() {
     nextFriend: 480,
     santaDay: -1,
     santaComing: false,
+    batmanDay: -1,
     walkAway: 0,
     lilacHits: {},
     peek: 0,
@@ -1049,6 +1051,13 @@ function askForPets() {
   const inReach = p => p && !p.hidden && dist(cx, cy, p.x + 12, p.y + 16) < 52;
 
   const friend = state.people.find(inReach);
+  if (friend && d.stink > 0) {
+    if (friend.pettedAt !== undefined && state.tick - friend.pettedAt < (PET_AGAIN_TICKS[friend.kind] ?? Infinity)) return say('already petted', cx, d.y - 10);
+    friend.pettedAt = state.tick;
+    award(POINTS.stinkyPets, 'PEW', friend.x + 12, friend.y - 10);
+    say('NOT NOW', friend.x + 12, friend.y - 20);
+    return SFX.bad();
+  }
   if (friend?.kind === 'rachel' && !friend.fleeing) return startWalk(friend);
   if (friend) {
     const again = PET_AGAIN_TICKS[friend.kind];
@@ -1711,9 +1720,11 @@ function spawnFriend() {
   }
   if (kinds.includes('rachel') && Math.random() > RACHEL.chance) kinds.splice(kinds.indexOf('rachel'), 1);
   if (kinds.includes('santa') && !state.santaComing) kinds.splice(kinds.indexOf('santa'), 1);
+  if (kinds.includes('batman') && state.batmanDay === state.day) kinds.splice(kinds.indexOf('batman'), 1);
   if (!kinds.length) return;
   const kind = kinds[Math.floor(Math.random() * kinds.length)];
   if (kind === 'santa') state.santaComing = false;
+  if (kind === 'batman') state.batmanDay = state.day;
   const path = FRIENDS[kind].path();
   const cue = path[0] === NEIGHBOR_DOOR || path[0] === DOOR_SPOT ? 'creak' : randomGateCue();
   state.people.push({
