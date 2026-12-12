@@ -1327,8 +1327,11 @@ function finishAction() {
 function trample() {
   const d = state.dog;
   const { x: fx, y: fy } = dogFeet(d);
+  const key = Math.floor(fy / TILE) * COLS + Math.floor(fx / TILE);
+  const entered = key !== d.feetTile;
+  d.feetTile = key;
   if (tileAt(fx, fy) === 'B') return brushLilac(d, fx, fy);
-  if (isSprout(tileAt(fx, fy))) return ruinSprout(fx, fy);
+  if (isSprout(tileAt(fx, fy))) return entered && ruinSprout(fx, fy);
   d.lilacTile = -1;
   if (!isGarden(tileAt(fx, fy)) && tileAt(fx, fy) !== 's') return;
   state.tidyToday = false;
