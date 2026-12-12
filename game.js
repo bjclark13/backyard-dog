@@ -92,7 +92,8 @@ const POINTS = {
 const BARK_METER = { perBark: 12, atNothing: 6, atFriend: 12, drain: 0.1, warn: 70 };
 const CLOCK = { minutesPerTick: 0.06, lateNightVisitsFaster: 2 };
 const RACHEL = { chance: 0.3, walkTicks: 480 };
-const SANTA = { nightChance: 0.7, giftTicks: 6000 };
+const SANTA = { giftTicks: 6000 };
+const NIGHTLY = { kinds: ['santa', 'batman'], hurryAfter: 3 };
 const PACKAGE_TICKS = 3000;
 const realMinutes = () => new Date().getHours() * 60 + new Date().getMinutes();
 const HEARING_TICKS = 180;
@@ -589,9 +590,7 @@ function reset() {
     cat: null,
     nextBurglar: 1200,
     nextFriend: 480,
-    santaDay: -1,
-    santaComing: false,
-    batmanDay: -1,
+    visited: {},
     walkAway: 0,
     lilacHits: {},
     peek: 0,
@@ -1725,17 +1724,13 @@ function spawnFriend() {
     const sideClear = FRIENDS[k].exit !== SIDE_SPOT || (!sideBusy() && !state.burglar);
     return h >= open && h < close && gateClear && sideClear && !state.people.some(p => p.kind === k);
   });
-  if (kinds.includes('santa') && state.santaDay !== state.day) {
-    state.santaDay = state.day;
-    state.santaComing = Math.random() < SANTA.nightChance;
-  }
   if (kinds.includes('rachel') && Math.random() > RACHEL.chance) kinds.splice(kinds.indexOf('rachel'), 1);
-  if (kinds.includes('santa') && !state.santaComing) kinds.splice(kinds.indexOf('santa'), 1);
-  if (kinds.includes('batman') && state.batmanDay === state.day) kinds.splice(kinds.indexOf('batman'), 1);
-  if (!kinds.length) return;
-  const kind = kinds[Math.floor(Math.random() * kinds.length)];
-  if (kind === 'santa') state.santaComing = false;
-  if (kind === 'batman') state.batmanDay = state.day;
+  const open = kinds.filter(k => !NIGHTLY.kinds.includes(k) || state.visited[k] !== state.day);
+  const due = h >= NIGHTLY.hurryAfter ? open.filter(k => NIGHTLY.kinds.includes(k)) : [];
+  const choices = due.length ? due : open;
+  if (!choices.length) return;
+  const kind = choices[Math.floor(Math.random() * choices.length)];
+  if (NIGHTLY.kinds.includes(kind)) state.visited[kind] = state.day;
   const path = FRIENDS[kind].path();
   const cue = path[0] === NEIGHBOR_DOOR || path[0] === DOOR_SPOT ? 'creak' : randomGateCue();
   state.people.push({
