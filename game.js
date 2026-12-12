@@ -48,6 +48,9 @@ const POINTS = {
   trampleGarden: -30,
   trampleTomato: -50,
   trampleLilac: -100,
+  plantGrew: 250,
+  ruinSeedling: -50,
+  ruinPlant: -150,
   digGrass: -15,
   digGarden: -25,
   digAgain: -5,
@@ -100,6 +103,8 @@ const HEARING_TICKS = 180;
 const FAST_SCARE_TICKS = 600;
 const REGROW_TICKS = 1800;
 const HOLE_TICKS = 10800;
+const SPROUT = { growTicks: 3600 };
+const isSprout = t => t === 'e' || t === 'g';
 const GRASS = { thinAt: 3, deadAt: 6, perPee: 3 };
 const WORN_LOOK = { walk: ['l', 'w'], pee: ['y', 'z'] };
 const BLADDER = { fillPerTick: 100 / (60 * 120), perDrink: 40, reliefAt: 50, emptyAt: 15, warnAt: 80 };
@@ -593,6 +598,7 @@ function reset() {
     visited: {},
     walkAway: 0,
     lilacHits: {},
+    sprouts: [],
     peek: 0,
   };
 }
@@ -744,7 +750,7 @@ function moveToward(e, tx, ty, baseSpeed) {
   if (Math.abs(dx) > 0.5) e.dir = Math.sign(dx);
 }
 
-const PEOPLE_WALK_ON = '.hlwyzKGDqO';
+const PEOPLE_WALK_ON = '.hlwyzKGDqOeg';
 
 function feetTile(p) {
   return {
@@ -783,7 +789,7 @@ function routeTo(p, target) {
       const ch = state.tiles[next.r][next.c];
       const isGoal = key(next) === key(goal);
       if (!isGoal && !walkable(ch)) continue;
-      const total = cost.get(key(cur)) + 1 + (ch === 'h' && !isGoal ? HOLE_DETOUR : 0);
+      const total = cost.get(key(cur)) + 1 + ((ch === 'h' || isSprout(ch)) && !isGoal ? HOLE_DETOUR : 0);
       if (total >= (cost.get(key(next)) ?? Infinity)) continue;
       cost.set(key(next), total);
       cameFrom.set(key(next), cur);
@@ -1112,7 +1118,8 @@ function walkies(d) {
 }
 
 function comeHome(d) {
-  state.tiles = MAP.map(row => [...row]);
+  const old = state.tiles;
+  state.tiles = MAP.map((row, r) => [...row].map((ch, c) => (isSprout(old[r][c]) ? old[r][c] : ch)));
   state.regrow = [];
   state.wear = new Map();
   state.lilacHits = {};
@@ -1137,6 +1144,7 @@ function pee() {
   d.bladder = 0;
   const { x, y } = dogFeet(d);
   const t = tileAt(x, y);
+  if (isSprout(t)) return ruinSprout(x, y);
 
   if (isGarden(t) || t === 's') {
     damage(x, y, 'x');
@@ -1171,6 +1179,8 @@ function poop() {
   d.bowels = 0;
   const { x, y } = dogFeet(d);
   const t = tileAt(x, y);
+  if (t === 'h') return plantSeed(x, y);
+  if (isSprout(t)) return ruinSprout(x, y);
   if (isGarden(t) || t === 's') {
     damage(x, y, 'x');
     state.tidyToday = false;
@@ -1179,6 +1189,39 @@ function poop() {
   }
   state.poops.push({ x: d.x + (d.dir > 0 ? 4 : 22), y, t: POOP.lastsTicks });
   say('plop', x, d.y - 10);
+}
+
+function plantSeed(x, y) {
+  const c = Math.floor(x / TILE);
+  const r = Math.floor(y / TILE);
+  setTile(x, y, 'e');
+  state.regrow = state.regrow.filter(g => g.c !== c || g.r !== r);
+  state.sprouts.push({ c, r, t: SPROUT.growTicks });
+  say('planted!', x, y - 30, '#8fd14f');
+  SFX.good();
+}
+
+function ruinSprout(x, y) {
+  const c = Math.floor(x / TILE);
+  const r = Math.floor(y / TILE);
+  const grown = state.tiles[r][c] === 'g';
+  setTile(x, y, MAP[r][c]);
+  state.sprouts = state.sprouts.filter(s => s.c !== c || s.r !== r);
+  state.tidyToday = false;
+  award(grown ? POINTS.ruinPlant : POINTS.ruinSeedling, grown ? 'YOUR PLANT' : 'SEEDLING', x, y - 30);
+  SFX.bad();
+}
+
+function updateSprouts() {
+  for (const s of state.sprouts) {
+    if (--s.t > 0) continue;
+    state.tiles[s.r][s.c] = 'g';
+    state.bgDirty = true;
+    state.mapVersion++;
+    award(POINTS.plantGrew, 'IT GREW', s.c * TILE + 8, s.r * TILE - 4);
+    SFX.great();
+  }
+  state.sprouts = state.sprouts.filter(s => s.t > 0);
 }
 
 function inPuddle(p) {
@@ -1249,7 +1292,9 @@ function finishAction() {
   } else if (d.mode === 'dig') {
     state.tidyToday = false;
     const t = tileAt(fx, fy);
-    if ('.lwyz'.includes(t)) {
+    if (isSprout(t)) {
+      ruinSprout(fx, fy);
+    } else if ('.lwyz'.includes(t)) {
       damage(fx, fy, 'h');
       award(POINTS.digGrass, 'HOLE', fx, d.y - 10);
     } else if (isGarden(t) || 'sxBb'.includes(t)) {
@@ -1269,6 +1314,7 @@ function trample() {
   const d = state.dog;
   const { x: fx, y: fy } = dogFeet(d);
   if (tileAt(fx, fy) === 'B') return brushLilac(d, fx, fy);
+  if (isSprout(tileAt(fx, fy))) return ruinSprout(fx, fy);
   d.lilacTile = -1;
   if (!isGarden(tileAt(fx, fy)) && tileAt(fx, fy) !== 's') return;
   state.tidyToday = false;
@@ -1921,6 +1967,7 @@ function update() {
   updateBurglar();
   updatePeople();
   updateRegrow();
+  updateSprouts();
   updateSpawns();
   updateEffects();
   if (state.peek > 0) state.peek--;
@@ -2053,6 +2100,21 @@ const TILE_ART = {
     blob(g, x + 5, y + 12, 3, '#4a7a3a');
     for (const [lx, ly] of [[3, 14], [8, 9], [12, 13], [6, 4]]) px(g, x + lx, y + ly, 2, 1, '#9a6fc8');
     px(g, x + 10, y + 6, 1, 1, '#c9a8ec');
+  },
+  e(g, x, y, c, r) {
+    grass(g, x, y, c, r);
+    blob(g, x + 8, y + 11, 4, '#6b4423');
+    px(g, x + 7, y + 5, 2, 6, '#3f9a40');
+    px(g, x + 4, y + 5, 3, 2, '#5cb85c');
+    px(g, x + 9, y + 3, 3, 2, '#5cb85c');
+  },
+  g(g, x, y, c, r) {
+    grass(g, x, y, c, r);
+    px(g, x + 7, y + 6, 2, 10, '#3f9a40');
+    px(g, x + 3, y + 10, 4, 2, '#5cb85c');
+    px(g, x + 9, y + 8, 4, 2, '#5cb85c');
+    blob(g, x + 8, y + 4, 4, '#ffd23f');
+    blob(g, x + 8, y + 4, 2, '#7a4a1e');
   },
   P(g, x, y, c, r) {
     soil(g, x, y, c, r);

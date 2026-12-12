@@ -285,6 +285,8 @@ Checking twice a second instead of every tick is a small form of **hysteresis**.
 
 **Two ways in, too.** Half of normal burglars come through the gate. The other half come around the side of the house onto the deck at the bottom right (`SIDE_SPOT`), and their noise comes from there. Side burglars skip the walk through the yard and head straight for the door or window, so they're faster. Everyone, burglar or friend, remembers where they came from (`from`) and leaves that way when scared off. Sneaky burglars always come through the gate, because they're hiding behind a delivery. A wall of holes at the gate does nothing against a side burglar, so you can't guard both at once.
 
+**Poop in a hole and you plant a seed.** `poop()` checks the tile first: on a hole (`h`) it calls `plantSeed()` instead of laying a mine. The hole becomes a seedling (`e`), its regrow timer is dropped, and `state.sprouts` counts down a minute (`SPROUT.growTicks`). Then `updateSprouts()` turns it into a sunflower (`g`) worth +250. Stepping on it, digging it, peeing or pooping on it calls `ruinSprout()`, which puts the original grass back and costs −50 for a seedling or −150 for a sunflower. People can walk over plants, but routing charges them the same detour cost as a hole, so they usually go around. Rachel's walk keeps your plants (`comeHome()` copies them over).
+
 **Poop is a mine.** You can only go when the `POO` meter is at least 40. It fills over 2½ minutes on its own, and each meal adds 25, so you can lay a mine about once a minute. At 100 the dog goes wherever it's standing (`UH OH`). `poop()` drops `{x, y, t}` into `state.poops`. People don't steer around poop, so it works best on their route between the gate and the door. `steppedInPoop(p)` checks the person's feet against each poop every tick: a burglar runs off (+150), and a friend goes home to clean their shoe (−100). The same mine works on both, so where you put it is a gamble, like barking at the gate. Each poop lasts 5 minutes (`POOP.lastsTicks`), so you can keep about five mines down at once. That's enough to plug the chokepoint your holes funnel burglars into.
 
 **Pee is a slow zone.** Peeing on grass leaves a puddle in `state.puddles` for a minute (`PUDDLE.lastsTicks`). A burglar whose feet are in one (`inPuddle()`) says `ew` and walks at 35% speed for 1.5 seconds after stepping out. Puddles aren't used up like poop, so they're a renewable trap paid for with the bladder meter and the water bowl. So the three traps do three jobs: holes **steer**, pee **slows**, and poop **ends** the attempt.
@@ -335,6 +337,8 @@ All the values are in `POINTS` at the top of `game.js`:
 | The cat gets away | −150 |
 | Trample plants / tomatoes | −30 / −50 |
 | Wreck a lilac (3 passes, `LILAC.hits`) or dig one up | −100 |
+| Poop in a hole: a seedling that grows into a sunflower (`SPROUT.growTicks`) | +250 when it blooms |
+| Step on, dig, pee or poop on your seedling / sunflower | −50 / −150, and it's gone |
 | Wear grass down to mud (6 wear: 1 per walk, 2 per run, 3 per pee) | −5 |
 | Pee kills worn grass (a pee spot or a worn path) | −20 |
 | Pee or poop on plants, or pee on the deck | −25 |
