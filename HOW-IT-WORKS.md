@@ -419,8 +419,8 @@ The leaves are drawn once at startup onto their own small canvas (`canopy`) and 
 4. **Save a high score** with `localStorage.setItem('best', state.score)`.
 5. **Seasons (Michigan style).** Each new day brings the next season, starting from a random one, instead of using the real date (otherwise you'd never see a change). Ideas for each season:
    - **Spring:** rain showers water fertilized holes for you, and plants grow faster.
-   - **Summer:** the heat fills the bladder faster.
+   - **Summer:** the water bowl dries out faster, and going too long without a drink costs points (like HOLDING IT, but thirsty).
    - **Fall:** orange trees, falling leaves, and more squirrels.
-   - **Winter:** snow on the ground, plants stop growing, no rabbits or skunks, and people slow down in the snow.
+   - **Winter:** snow on the ground, plants stop growing, and people slow down in the snow. Skunks don't hibernate: fewer come out during cold snaps, more on milder nights (late winter is their mating season). Rabbits stay active and leave tracks in the snow, and they might go after the garden harder since there's little else to eat.
 
    The visuals are a seasonal grass color in `grass()`, tree colors in `drawBackground()` and the `canopy` canvas, and weather particles drawn before `drawNight()`. Show the season on the second HUD row.
