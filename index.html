@@ -102,6 +102,7 @@
   .scoring td { padding: 4px 24px 4px 0; }
   .scoring td:last-child { padding-right: 0; text-align: right; color: #ffe14d; }
   #tally td:not(:first-child) { text-align: right; color: #ffe14d; }
+  .season-toggle { display: block; margin: 0 0 12px; padding: 8px 12px; border: 3px solid #0c120a; background: #6b4423; color: #fff; font: inherit; cursor: pointer; }
   .open-buttons { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
 
   .fs body { height: 100vh; padding: 0; gap: 0; justify-content: center; overflow: hidden; background: #0c120a; }
@@ -260,6 +261,7 @@
     <li><kbd>R</kbd> restart</li>
     <li><kbd>?</kbd> / <kbd>H</kbd> scoring, <kbd>T</kbd> who you've met</li>
     <li><kbd>F</kbd> full screen</li>
+    <li><kbd>Y</kbd> seasons on/off</li>
   </ul>
   <div class="open-buttons">
     <button class="open-scoring" data-open="scoring">HOW SCORING WORKS (?)</button>
@@ -272,6 +274,7 @@
       <span>HOW SCORING WORKS</span>
       <button data-close aria-label="Close">X</button>
     </header>
+    <button class="season-toggle" id="seasons">SEASONS: ON (Y)</button>
     <table>
       <tr><td>Catch a burglar (you have to be moving)</td><td>+500</td></tr>
       <tr><td>Guard their way in until a burglar gives up</td><td>+50</td></tr>
@@ -389,6 +392,12 @@
         e.currentTarget.blur();
         toggleFullscreen();
       });
+
+      const seasonsButton = document.getElementById('seasons');
+      const syncSeasons = () => (seasonsButton.textContent = `SEASONS: ${seasonsAreOn() ? 'ON' : 'OFF'} (Y)`);
+      seasonsButton.addEventListener('click', () => toggleSeasons());
+      document.addEventListener('seasons', syncSeasons);
+      syncSeasons();
 
       const SHORTCUTS = { '?': 'scoring', h: 'scoring', t: 'tally' };
       addEventListener('keydown', e => {

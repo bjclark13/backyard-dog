@@ -107,7 +107,16 @@ const WEATHER = {
   rainStart: 0.3, rainStop: 0.4, summerGrowth: 2, summerRefill: 2, thirstTicks: 2400,
   fallSquirrels: 2, snowPace: 0.8, winterSkunks: 0.5, winterDeliveries: 3, trackTicks: 2400, trackStep: 7, maxTracks: 500, muddyPrints: 12,
 };
-const season = () => SEASONS[state.season];
+let seasonsOn = (() => {
+  try {
+    return localStorage.getItem('sadie.seasons') !== 'off';
+  } catch {
+    return true;
+  }
+})();
+const seasonsAreOn = () => seasonsOn;
+const season = () => (seasonsOn ? SEASONS[state.season] : 'CLASSIC');
+const santaTonight = () => isWinter() || !seasonsOn;
 const isWinter = () => season() === 'WINTER';
 const snowPace = () => (isWinter() ? WEATHER.snowPace : 1);
 const NIGHTLY = { visits: { santa: 1, batman: 2 }, hurry: [23, 6], retryTicks: 120 };
@@ -118,7 +127,7 @@ const nightOf = () => state.day - (hour() < 12 ? 1 : 0);
 const inHours = (h, [open, close]) => (open < close ? h >= open && h < close : h >= open || h < close);
 const nightlyDue = () =>
   inHours(hour(), NIGHTLY.hurry) &&
-  Object.keys(NIGHTLY.visits).some(k => owesVisit(k) && (k !== 'santa' || isWinter()) && !state.people.some(p => p.kind === k));
+  Object.keys(NIGHTLY.visits).some(k => owesVisit(k) && (k !== 'santa' || santaTonight()) && !state.people.some(p => p.kind === k));
 const PACKAGE_TICKS = 3000;
 const realMinutes = () => new Date().getHours() * 60 + new Date().getMinutes();
 const HEARING_TICKS = 180;
@@ -947,6 +956,7 @@ const held = new Set();
 function pressKey(k) {
   held.add(k);
   if (k === 'r') return reset();
+  if (k === 'y') return toggleSeasons();
   if (k === 'b' || k === ' ') bark();
   if (k === 's' || k === 'p') startAction('beg', 60);
   if (k === 'd') startAction('dig', 40);
@@ -1830,7 +1840,7 @@ function spawnFriend() {
   const kinds = Object.keys(FRIENDS).filter(k => {
     const gateClear = FRIENDS[k].exit !== GATE_SPOT || (!gateBusy() && !state.burglar);
     const sideClear = FRIENDS[k].exit !== SIDE_SPOT || (!sideBusy() && (!state.burglar || k === 'batman'));
-    const inSeason = k !== 'santa' || isWinter();
+    const inSeason = k !== 'santa' || santaTonight();
     return inHours(h, FRIENDS[k].hours) && gateClear && sideClear && inSeason && !state.people.some(p => p.kind === k);
   });
   if (kinds.includes('rachel') && Math.random() > RACHEL.chance) kinds.splice(kinds.indexOf('rachel'), 1);
@@ -1943,7 +1953,21 @@ function updateMealsAndCookouts(before) {
   }
 }
 
+function toggleSeasons() {
+  seasonsOn = !seasonsOn;
+  try {
+    localStorage.setItem('sadie.seasons', seasonsOn ? 'on' : 'off');
+  } catch {}
+  state.raining = false;
+  state.tracks = [];
+  state.bgDirty = true;
+  state.mapVersion++;
+  banner(seasonsOn ? `SEASONS ON: ${season()}` : 'SEASONS OFF', 120);
+  document.dispatchEvent?.(new Event('seasons'));
+}
+
 function nextSeason() {
+  if (!seasonsOn) return;
   const harvest = season() === 'FALL' ? harvestPoints() : 0;
   state.season = (state.season + 1) % SEASONS.length;
   if (isWinter()) {
@@ -2140,6 +2164,7 @@ const GRASS_LOOK = {
   SUMMER: ['#6aa834', '#5a9a2c', '#c8d050'],
   FALL: ['#7a9a3a', '#6a8a30', '#e0902a'],
   WINTER: ['#e8eef3', '#cfdae3', '#ffffff'],
+  CLASSIC: ['#5aa83c', '#4a9430', '#7cc850'],
 };
 
 function grass(g, x, y, c, r) {
@@ -2428,6 +2453,7 @@ const CANOPY_LOOK = {
   SUMMER: ['#1e4f24', '#24592a', '#2e6b2e', '#4a9430'],
   FALL: ['#8a3418', '#b8541e', '#d8802a', '#f0c040'],
   WINTER: ['#5a3a1e', '#5a3a1e', '#7a5030', '#ffffff'],
+  CLASSIC: ['#24592a', '#2e6b2e', '#3f8a3a', '#5aa83c'],
 };
 
 const EVERGREEN = { c: COLS - 1, r: 1 };
@@ -2464,7 +2490,7 @@ function bareBranches(g, x, y, size) {
   }
 }
 
-const CANOPIES = Object.fromEntries(SEASONS.map(name => {
+const CANOPIES = Object.fromEntries([...SEASONS, 'CLASSIC'].map(name => {
   const c = document.createElement('canvas');
   c.width = 64;
   c.height = 64;
@@ -2734,7 +2760,7 @@ function drawHud() {
   drawMeter('BARK', 4, 100, d.barkMeter, '#8fd14f', BARK_METER.warn);
   drawUpMeter('PEE', 152, d.bladder, BLADDER.reliefAt, BLADDER.warnAt, ['#8a7a2a', '#ffe14d']);
   drawUpMeter('POO', 190, d.bowels, POOP.readyAt, POOP.warnAt, ['#6b4a2b', '#c8945a']);
-  text(state.raining ? 'RAIN' : season(), W - 4, 15, SEASON_COLORS[season()], 'right');
+  if (seasonsOn) text(state.raining ? 'RAIN' : season(), W - 4, 15, SEASON_COLORS[season()], 'right');
 }
 
 function drawUpMeter(label, x, value, readyAt, warnAt, [notReady, ready]) {
