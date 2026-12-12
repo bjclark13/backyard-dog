@@ -19,7 +19,7 @@
   const knob = document.getElementById('knob');
   const STICK_KEYS = ['arrowleft', 'arrowright', 'arrowup', 'arrowdown', 'shift'];
   const DEAD_ZONE = 0.35;
-  const CHASE_AT = 1.25;
+  const CHASE_AT = 1.75;
   let padPointer = null;
 
   const hold = (key, on) => (on ? held.add(key) : held.delete(key));
