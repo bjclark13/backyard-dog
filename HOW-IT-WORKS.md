@@ -90,7 +90,7 @@ The map is a 21×12 grid of 16-pixel tiles. Each letter has a drawing function i
 
 - **A smaller garden on phones.** Steering with a thumb is less precise than with arrow keys, so phones get `TOUCH_GARDEN_MAP`: the same yard with 16 plant tiles instead of 36. `MAP` picks one at load time from the `touch` class that `index.html` sets before `game.js` runs. The phone map only turns plant tiles into grass and never moves anything. Every route, spawn point, and wander point that works on grass still works, so nothing else had to change.
 - **Pre-rendering.** The yard is painted once onto a hidden canvas (`bg`) and copied each frame. It's only repainted when `state.bgDirty` is true.
-- **Solid tiles.** `SOLID = 'FGHDWTNOqVRB'` lists the tiles the dog can't enter. The neighbor's yard (`q`) is solid, which keeps the dog on our side of the fence.
+- **Solid tiles.** `SOLID = 'FGHDWTNOqVR'` lists the tiles the dog can't enter. The neighbor's yard (`q`) is solid, which keeps the dog on our side of the fence.
 - **The map can change.** Trampling or a hungry squirrel turns `M` into `x` (torn-up dirt), and digging turns `.` into `h` (a hole).
 - **Grass wears down.** Every grass tile has one damage count in `state.wear`, and `wear(x, y, amount, cause)` is the only thing that adds to it. Walking into a tile adds 1, running adds 2, and a pee adds 3. At 3 the tile thins, and at 6 it dies. The *cause* only picks the look: walking makes `l` then `w` (mud), and pee makes `y` then `z` (dead straw). So pee and paws stack: pee on a path you've worn thin and it dies, or run across a pee spot and it turns to mud. The dog only counts as entering when its feet move to a *new* tile (`lastTile`), so standing still or wiggling inside a tile doesn't wear anything.
 - **The map heals.** `damage()` changes a tile and also adds a timer to `state.regrow`. Halfway through, `x` becomes `s` (sprouts). When the timer ends, the tile goes back to whatever the original `MAP` had there. The original map never changes, so it doubles as the "how it should look" copy. Digging up a plant is the exception: `damage(x, y, 'u', false)` skips the timer, so the bed stays an empty pit (`u`) until you restart. Trampled, peed-on, or nibbled plants still grow back.
@@ -179,6 +179,8 @@ The neighbor's house door always goes `*creak*`, because that noise can only be 
 
 **Rachel** is the owner. She comes out the back door between 9am and 6pm, but only rarely: each time a friend is picked she stays in the running 30% of the time (`RACHEL.chance`), so she's about 1 in 20 daytime visits. Sit next to her (S/P) and it's `WALKIES!`: she heads for the gate, the dog follows (`walkies()`, with the dog in the busy `walkies` mode so no other controls work), and they're gone for 8 seconds (`RACHEL.walkTicks`). Nothing new spawns while you're out. When you come back, `comeHome()` copies `MAP` back into `state.tiles` and clears the regrow timers and grass wear, so every hole, trampled bed and dug-up plant is fixed. Poop and puddles stay, because those are your defenses. Scaring her off by any means calls `badDog(..., true)`, which flips a positive score negative or doubles a negative one.
 
+Whenever the dog gets a BAD DOG, Rachel peeks out the back door for a second and a half (`state.peek`, drawn by `drawPeek()`). It's only a drawing, so she doesn't interact with anything. If Rachel or Sophie steps in your poop, it costs −500 (`poopOnFamily`) instead of −100.
+
 After midnight the late-night regulars take over. **Santa** comes at most once a night, and only on about 70% of nights (`SANTA.nightChance`). He comes through the gate, leaves a present at the back door (a package with `gift: true`, drawn red with a gold ribbon, that stays until about dawn), and leaves the same way. **Batman** drops in at the side, prowls two spots in the yard, and slips back out. Both are friends, so barking a noise away at 3am can still cost you. They each have a secret or two that the scoring list doesn't mention. Batman only comes when the side is clear (`sideClear`), the same way gate visitors wait for the gate.
 
 **One at a time at the gate.** `gateBusy()` is true while anyone is still unseen at the gate, and for 2 seconds after they step in (`GATE_GAP_TICKS`). Nobody new starts at the gate while it's busy, so two noises never overlap. Friends also stay away while a burglar is around.
@@ -236,7 +238,7 @@ Finally, a step is only taken if the feet would land on a walkable tile (`person
 
 **The cat** is the reverse of a burglar: it comes *out* of our back door and sneaks toward a way out (the gate, the left fence, or the open right edge, `CAT_ESCAPES`). Bark within 80px or bump it and it hisses and runs back to the door (+75). If it reaches its escape first, it's gone (−150). It moves slowly, so about 8 seconds pass between "meow" and gone.
 
-**The kid** is a friend in `FRIENDS` like the others, just with a different path. They come out our back door, then visit 5 random spots in the yard and stand at each for 4 seconds (hopping in place, a tweak in `drawPerson()`), then go back in. Every friend rule applies: pets, jumping on them, barking at them, holes and poop.
+**The kid (Sophie)** is a friend in `FRIENDS` like the others, just with a different path. They come out our back door, then visit 5 random spots in the yard and stand at each for 4 seconds (hopping in place, a tweak in `drawPerson()`), then go back in. Every friend rule applies: pets, jumping on them, barking at them, holes and poop.
 
 The movement rules below apply to both critters:
 
@@ -331,6 +333,7 @@ All the values are in `POINTS` at the top of `game.js`:
 | Hold it with PEE or POO in the red | −2 every 2s, each |
 | The cat gets away | −150 |
 | Trample plants / tomatoes | −30 / −50 |
+| Wreck a lilac (3 passes, `LILAC.hits`) or dig one up | −100 |
 | Wear grass down to mud (6 wear: 1 per walk, 2 per run, 3 per pee) | −5 |
 | Pee kills worn grass (a pee spot or a worn path) | −20 |
 | Pee or poop on plants, or pee on the deck | −25 |

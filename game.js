@@ -47,6 +47,7 @@ const POINTS = {
   quietDog: 5,
   trampleGarden: -30,
   trampleTomato: -50,
+  trampleLilac: -100,
   digGrass: -15,
   digGarden: -25,
   digAgain: -5,
@@ -81,6 +82,7 @@ const POINTS = {
   robbed: -1000,
   robbedGifts: -2000,
   poopOnFriend: -100,
+  poopOnFamily: -500,
   friendTripped: -50,
   poopOnPlants: -25,
 };
@@ -156,7 +158,8 @@ const TOUCH_GARDEN_MAP = [
   'NFFFF' + 'HHWWHHHDDHHHHHHH',
 ];
 const MAP = document.documentElement.classList.contains?.('touch') ? TOUCH_GARDEN_MAP : GARDEN_MAP;
-const SOLID = 'FGHDWTNOqVRB';
+const SOLID = 'FGHDWTNOqVR';
+const LILAC = { hits: 3 };
 
 const TREES = [{ x: YARD_X + 8, y: 22 }, { x: W - 8, y: 22 }];
 const GATE_SPOT = { x: GATE_X - 12, y: -16 };
@@ -443,7 +446,7 @@ const FRIENDS = {
     path: () => [GATE_SPOT, mid(), DOOR_SPOT],
   },
   kid: {
-    label: 'KID',
+    label: 'SOPHIE',
     hours: [8, 20],
     exit: DOOR_SPOT,
     speed: SPEED.kid,
@@ -586,6 +589,8 @@ function reset() {
     santaDay: -1,
     santaComing: false,
     walkAway: 0,
+    lilacHits: {},
+    peek: 0,
   };
 }
 
@@ -708,6 +713,8 @@ function banner(text, t = 120) {
   state.banner = { text, t };
 }
 
+const PEEK_TICKS = 90;
+
 function badDog(reason, x, y, twice = false) {
   state.score = twice ? (state.score > 0 ? -state.score : state.score * 2) : Math.min(state.score, 0);
   state.dog.barkMeter = 0;
@@ -715,6 +722,7 @@ function badDog(reason, x, y, twice = false) {
   state.legendEarned = false;
   say(reason, x, y, '#ff5a5a');
   banner(twice ? 'VERY BAD DOG!' : 'BAD DOG!', 180);
+  state.peek = PEEK_TICKS;
   SFX.wipeout();
 }
 
@@ -1097,6 +1105,7 @@ function comeHome(d) {
   state.tiles = MAP.map(row => [...row]);
   state.regrow = [];
   state.wear = new Map();
+  state.lilacHits = {};
   state.bgDirty = true;
   state.mapVersion++;
   Object.assign(d, { mode: 'idle', x: GATE_X - 16, y: TILE + 2, dir: 1, bladder: 0, barkMeter: 0 });
@@ -1215,7 +1224,10 @@ function finishAction() {
   const d = state.dog;
   const { x: fx, y: fy } = dogFeet(d);
 
-  if (d.mode === 'beg') askForPets();
+  if (d.mode === 'beg') {
+    askForPets();
+    if (d.mode === 'walkies') return;
+  }
   if (d.mode === 'pee') pee();
   if (d.mode === 'poop') poop();
   if (d.mode === 'drink') drink();
@@ -1230,9 +1242,10 @@ function finishAction() {
     if ('.lwyz'.includes(t)) {
       damage(fx, fy, 'h');
       award(POINTS.digGrass, 'HOLE', fx, d.y - 10);
-    } else if (isGarden(t) || 'sx'.includes(t)) {
+    } else if (isGarden(t) || 'sxBb'.includes(t)) {
       damage(fx, fy, 'u', false);
-      award(POINTS.digGarden, 'GARDEN', fx, d.y - 10);
+      if ('Bb'.includes(t)) award(POINTS.trampleLilac, 'LILACS', fx, d.y - 10);
+      else award(POINTS.digGarden, 'GARDEN', fx, d.y - 10);
     } else {
       award(POINTS.digAgain, t === 'K' ? 'SCRATCHED DECK' : 'DIRT', fx, d.y - 10);
     }
@@ -1245,12 +1258,30 @@ function finishAction() {
 function trample() {
   const d = state.dog;
   const { x: fx, y: fy } = dogFeet(d);
+  if (tileAt(fx, fy) === 'B') return brushLilac(d, fx, fy);
+  d.lilacTile = -1;
   if (!isGarden(tileAt(fx, fy)) && tileAt(fx, fy) !== 's') return;
   state.tidyToday = false;
   const tomato = MAP[Math.floor(fy / TILE)][Math.floor(fx / TILE)] === 'M';
   damage(fx, fy, 'x');
   if (tomato) award(POINTS.trampleTomato, 'TOMATOES', fx, d.y - 10);
   else award(POINTS.trampleGarden, MAP[Math.floor(fy / TILE)][Math.floor(fx / TILE)] === 'L' ? 'LETTUCE' : 'PLANTS', fx, d.y - 10);
+  SFX.bad();
+}
+
+function brushLilac(d, fx, fy) {
+  const key = Math.floor(fy / TILE) * COLS + Math.floor(fx / TILE);
+  if (d.lilacTile === key) return;
+  d.lilacTile = key;
+  const hits = (state.lilacHits[key] ?? 0) + 1;
+  if (hits < LILAC.hits) {
+    state.lilacHits[key] = hits;
+    return say('careful', fx, d.y - 10);
+  }
+  delete state.lilacHits[key];
+  state.tidyToday = false;
+  damage(fx, fy, 'b');
+  award(POINTS.trampleLilac, 'LILACS', fx, d.y - 10);
   SFX.bad();
 }
 
@@ -1753,7 +1784,8 @@ function updatePeople() {
     }
 
     if (steppedInPoop(p)) {
-      award(POINTS.poopOnFriend, 'STEPPED IN IT', p.x + 12, p.y - 10);
+      const family = p.kind === 'rachel' || p.kind === 'kid';
+      award(family ? POINTS.poopOnFamily : POINTS.poopOnFriend, 'STEPPED IN IT', p.x + 12, p.y - 10);
       say('EWW', p.x + 12, p.y - 20);
       SFX.bad();
       scareOff(p, p.from);
@@ -1874,6 +1906,7 @@ function update() {
   updateRegrow();
   updateSpawns();
   updateEffects();
+  if (state.peek > 0) state.peek--;
   if (hasHalo() && !state.haloEarned) {
     state.haloEarned = true;
     banner('ANGEL DOGGIE! 2X SPEED 2X POINTS', 240);
@@ -1996,6 +2029,13 @@ const TILE_ART = {
       px(g, x + lx, y + ly - 1 - tall, 1, 1, '#c9a8ec');
       px(g, x + lx - 1, y + ly + 2, 1, 1, '#7a4fa8');
     }
+  },
+  b(g, x, y, c, r) {
+    grass(g, x, y, c, r);
+    blob(g, x + 8, y + 12, 5, '#2f6e34');
+    blob(g, x + 5, y + 12, 3, '#4a7a3a');
+    for (const [lx, ly] of [[3, 14], [8, 9], [12, 13], [6, 4]]) px(g, x + lx, y + ly, 2, 1, '#9a6fc8');
+    px(g, x + 10, y + 6, 1, 1, '#c9a8ec');
   },
   P(g, x, y, c, r) {
     soil(g, x, y, c, r);
@@ -2255,6 +2295,12 @@ function drawFriend(p) {
   drawPerson(p, name, p.startled > 0 ? '?!' : '');
 }
 
+function drawPeek() {
+  const dir = state.dog.x + 16 > DOOR_SPOT.x + 12 ? 1 : -1;
+  sprite(SPR.rachel[dir > 0 ? 'R' : 'L'], DOOR_SPOT.x, DOOR_SPOT.y);
+  text('!!', DOOR_SPOT.x + 6, DOOR_SPOT.y - 12, '#ff5a5a');
+}
+
 function drawCue(p) {
   const { x, y } = cueSpot(p);
   const pulse = (state.tick >> 3) % 3;
@@ -2423,6 +2469,7 @@ function draw() {
     ...(state.skunk ? [{ y: state.skunk.y + 8, draw: () => drawSkunk(state.skunk) }] : []),
     ...(state.cat ? [{ y: state.cat.y + 8, draw: () => drawCat(state.cat) }] : []),
     ...seen.map(p => ({ y: p.y + 32, draw: () => drawFriend(p) })),
+    ...(state.peek > 0 && !seen.some(p => p.kind === 'rachel') ? [{ y: DOOR_SPOT.y + 32, draw: drawPeek }] : []),
     ...(b && !b.hidden ? [{ y: b.y + 32, draw: () => drawPerson(b, 'burglar', b.frozen > 0 ? '!!' : '') }] : []),
   ];
   actors.sort((a1, a2) => a1.y - a2.y).forEach(a => a.draw());
