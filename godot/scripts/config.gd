@@ -33,13 +33,14 @@ const POINTS := {
 
 const BARK_METER := { per_bark = 12, at_nothing = 6, at_friend = 12, drain = 0.1, warn = 70 }
 const MINUTES_PER_TICK := 0.1
+const DAWN := 5
 const LATE_NIGHT_VISITS_FASTER := 2.0
 const RACHEL := { chance = 0.3, walk_ticks = 480 }
 const GIFT_TICKS := 6000
 const PACKAGE_TICKS := 3000
 
 const SEASONS := ["SPRING", "SUMMER", "FALL", "WINTER"]
-const SEASON_BANNERS := { SPRING = "SPRING! APRIL SHOWERS", SUMMER = "SUMMER! HOT DOG", FALL = "FALL COLORS", WINTER = "MICHIGAN WINTER" }
+const SEASON_BANNERS := { SPRING = "SPRING! APRIL SHOWERS", SUMMER = "SUMMER! HOT DOG", FALL = "FALL COLORS", WINTER = "WINTER!" }
 const WEATHER := {
 	rain_start = 0.3, rain_stop = 0.4, summer_growth = 2, summer_refill = 2, thirst_ticks = 2400,
 	fall_squirrels = 2, snow_pace = 0.8, winter_skunks = 0.5, winter_deliveries = 3, track_ticks = 2400,
@@ -134,7 +135,7 @@ const FRIENDS := {
 	neighbor = { label = "NEIGHBOR", hours = [7, 22], exit = NEIGHBOR_DOOR, speed = 0.4 },
 	rachel = { label = "RACHEL", hours = [9, 18], exit = DOOR_SPOT, speed = 0.5 },
 	santa = { label = "SANTA", hours = [21, 6], exit = GATE_SPOT, speed = 0.5 },
-	hero = { label = "THE POSSUM", hours = [21, 6], exit = SIDE_SPOT, speed = 0.8 },
+	hero = { label = "SUPERHERO", hours = [21, 6], exit = SIDE_SPOT, speed = 0.8 },
 }
 const PET_AGAIN_TICKS := { kid = 300 }
 

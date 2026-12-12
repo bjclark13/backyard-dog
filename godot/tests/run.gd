@@ -112,7 +112,7 @@ func check_night_visitors() -> void:
 			(santa if kind == "santa" else hero)[v.night] = v.count
 	var nights := range(1, 10)
 	expect(nights.all(func(n): return santa.get(n) == 1), "Santa comes once every night %s" % [santa])
-	expect(nights.filter(func(n): return hero.get(n) == 2).size() >= 8, "the Possum comes twice a night %s" % [hero])
+	expect(nights.filter(func(n): return hero.get(n) == 2).size() >= 8, "the night visitor comes twice a night %s" % [hero])
 
 
 func check_two_dogs() -> void:
@@ -140,6 +140,9 @@ func check_winter() -> void:
 	w.minutes = 24 * 60 - 1
 	w.score = 0
 	w.tidy_today = false
+	run(w, 20)
+	expect(w.season() == "FALL" and w.day == 2, "the season doesn't change at midnight")
+	w.minutes = Config.DAWN * 60 - 1
 	run(w, 20)
 	expect(w.is_winter() and w.score > 0, "fall harvest pays out when winter starts (+%d)" % w.score)
 	w.dogs[0].move = Vector2.RIGHT

@@ -351,11 +351,12 @@ func update_clock() -> void:
 	update_meals(before)
 	if floori(before / 60) != floori(minutes / 60):
 		update_rain()
+	if before < Config.DAWN * 60 and minutes >= Config.DAWN * 60:
+		next_season()
 	if minutes < 24 * 60:
 		return
 	minutes -= 24 * 60
 	day += 1
-	next_season()
 	if tidy_today:
 		award(Config.POINTS.tidy_day, "TIDY YARD", dogs[0].over_head())
 		show_banner("TIDY YARD! A WHOLE DAY", 180)
@@ -1185,8 +1186,8 @@ func hunt(p: Visitor) -> void:
 		p.route.pop_front()
 	if not p.box().intersects(b.box()):
 		return
-	award(Config.POINTS.hero_catch, "POSSUM!", b.over_head())
-	show_banner("THE POSSUM GOT THE BURGLAR!")
+	award(Config.POINTS.hero_catch, "SUPERHERO!", b.over_head())
+	show_banner("THE SUPERHERO GOT THE BURGLAR!")
 	sound.emit("great")
 	burglar = null
 	p.route.clear()

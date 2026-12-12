@@ -97,11 +97,11 @@ const POINTS = {
 };
 
 const BARK_METER = { perBark: 12, atNothing: 6, atFriend: 12, drain: 0.1, warn: 70 };
-const CLOCK = { minutesPerTick: 0.1, lateNightVisitsFaster: 2 };
+const CLOCK = { minutesPerTick: 0.1, lateNightVisitsFaster: 2, dawn: 5 };
 const RACHEL = { chance: 0.3, walkTicks: 480 };
 const SANTA = { giftTicks: 6000 };
 const SEASONS = ['SPRING', 'SUMMER', 'FALL', 'WINTER'];
-const SEASON_BANNERS = { SPRING: 'SPRING! APRIL SHOWERS', SUMMER: 'SUMMER! HOT DOG', FALL: 'FALL COLORS', WINTER: 'MICHIGAN WINTER' };
+const SEASON_BANNERS = { SPRING: 'SPRING! APRIL SHOWERS', SUMMER: 'SUMMER! HOT DOG', FALL: 'FALL COLORS', WINTER: 'WINTER!' };
 const SEASON_COLORS = { SPRING: '#8fd14f', SUMMER: '#ffe14d', FALL: '#e0902a', WINTER: '#bfe9ff' };
 const WEATHER = {
   rainStart: 0.3, rainStop: 0.4, summerGrowth: 2, summerRefill: 2, thirstTicks: 2400,
@@ -2024,10 +2024,10 @@ function updateClock() {
   state.minutes += CLOCK.minutesPerTick;
   updateMealsAndCookouts(before);
   if (Math.floor(before / 60) !== Math.floor(state.minutes / 60)) updateRain();
+  if (before < CLOCK.dawn * 60 && state.minutes >= CLOCK.dawn * 60) nextSeason();
   if (state.minutes >= 24 * 60) {
     state.minutes -= 24 * 60;
     state.day++;
-    nextSeason();
     if (state.tidyToday) {
       award(POINTS.tidyDay, 'TIDY YARD', state.dog.x + 16, state.dog.y - 10);
       banner('TIDY YARD! A WHOLE DAY', 180);

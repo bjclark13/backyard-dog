@@ -32,7 +32,7 @@ const SCORING := [
 ]
 const WHO := {
 	delivery = "Delivery driver", visitor = "Guest", kid = "Sophie", neighbor = "Neighbor", rachel = "Rachel", santa = "Santa",
-	hero = "The Possum", burglar = "Burglar", cat = "Cat", squirrel = "Squirrel", rabbit = "Rabbit", skunk = "Skunk",
+	hero = "Superhero", burglar = "Burglar", cat = "Cat", squirrel = "Squirrel", rabbit = "Rabbit", skunk = "Skunk",
 }
 
 var page := ""

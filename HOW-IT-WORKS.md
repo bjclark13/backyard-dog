@@ -413,9 +413,9 @@ The halo and legend effects check the *current* score, so a BAD DOG takes them a
 
 The leaves are drawn once at startup onto their own small canvas (`canopy`) and copied each frame, like the sprites. Drawing about 2,000 single pixels every frame would be wasteful for something that never changes.
 
-## 16. Seasons (Michigan style)
+## 16. Seasons
 
-Each new day (4 real minutes, `CLOCK.minutesPerTick = 0.1`) brings the next season, in the order `SEASONS = ['SPRING', 'SUMMER', 'FALL', 'WINTER']`, starting from a random one, so a full year takes 16 minutes. `nextSeason()` runs at midnight, shows a banner, and sets `bgDirty` so the yard redraws in the new colors. The season shows on the second HUD row (or `RAIN` while it's raining). Seasons use the game's days, not the real date, so you actually see them change.
+Each dawn (a day is 4 real minutes, `CLOCK.minutesPerTick = 0.1`) brings the next season, in the order `SEASONS = ['SPRING', 'SUMMER', 'FALL', 'WINTER']`, starting from a random one, so a full year takes 16 minutes. `nextSeason()` runs at 5am (`CLOCK.dawn`), when it's equally dark in every season, so the new colors come up with the sun. It shows a banner, and sets `bgDirty` so the yard redraws in the new colors. The season shows on the second HUD row (or `RAIN` while it's raining). Seasons use the game's days, not the real date, so you actually see them change.
 
 | Season | Looks | Rules (`WEATHER`) |
 |---|---|---|
@@ -424,7 +424,7 @@ Each new day (4 real minutes, `CLOCK.minutesPerTick = 0.1`) brings the next seas
 | Fall | orange trees, falling leaves | Squirrels come twice as often. When fall turns into winter, `harvestPoints()` pays +5 for every healthy bed tile and sunflower. |
 | Winter | snow, bare trees and beds, snowflakes | Long nights (5pm to 8am in `isNight()` and `darkness()`), so twice as many burglars for longer. Santa only comes in winter, and deliveries are three times as likely, so more packages wait at the door. People and burglars walk 20% slower in the snow (`snowPace()`). There are no plants: the beds are bare dirt, critters have nothing to eat, and sunflowers and seedlings are cleared when winter starts. Walking into a bed gives you muddy paws (−5): your next 12 footprints are brown, and each deck tile you step on while muddy costs −10. Skunks show up half as often. |
 
-**Turning seasons off.** The SEASONS button at the top of the scoring pop-up (or Y) flips `seasonsOn` and saves it in localStorage (`sadie.seasons`). While it's off, `season()` returns `CLASSIC`: the original green look, none of the season rules, Santa every night (`santaTonight()`), and `nextSeason()` does nothing at midnight.
+**Turning seasons off.** The SEASONS button at the top of the scoring pop-up (or Y) flips `seasonsOn` and saves it in localStorage (`sadie.seasons`). While it's off, `season()` returns `CLASSIC`: the original green look, none of the season rules, Santa every night (`santaTonight()`), and `nextSeason()` does nothing at dawn.
 
 **Tracks in the snow.** In winter `updateTracks()` drops a footprint every 7 pixels for the dog, visitors, burglars and critters, alternating left and right feet. Each print fades over 40 seconds (`trackTicks`), and `drawTracks()` draws them under everything else. A burglar's trail shows the route they took, so you can see where the next one will probably come through.
 
