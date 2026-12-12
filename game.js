@@ -87,6 +87,7 @@ const POINTS = {
 
 const BARK_METER = { perBark: 12, atNothing: 6, atFriend: 12, drain: 0.1, warn: 70 };
 const CLOCK = { minutesPerTick: 0.06, lateNightVisitsFaster: 2 };
+const RACHEL = { chance: 0.3, walkTicks: 480 };
 const SANTA = { nightChance: 0.7, giftTicks: 6000 };
 const realMinutes = () => new Date().getHours() * 60 + new Date().getMinutes();
 const HEARING_TICKS = 180;
@@ -168,7 +169,7 @@ const PALETTE = {
   k: '#121218', g: '#3a3a48', w: '#f2f2f2', p: '#ff7fa0', e: '#f0dcb0', n: '#000000',
   b: '#8a5a2b', t: '#c99a6b', s: '#f0c090', y: '#e0c050', j: '#2a3a7a', h: '#ffe14d',
   u: '#6b4a2b', c: '#c8945a', d: '#3a2816', r: '#8a3a1a', v: '#2aa198', f: '#ff8fc8',
-  l: '#3f9a40', o: '#a8c8e8', a: '#b0b0b8', R: '#d42a2a',
+  l: '#3f9a40', o: '#a8c8e8', a: '#b0b0b8', R: '#d42a2a', L: '#7a4fa8',
 };
 
 const DOG_BODY = [
@@ -365,6 +366,24 @@ const ART = {
     '...RR..RR...',
     '..kkk..kkk..',
   ],
+  rachel: [
+    '...uuuuuu...',
+    '..uuuuuuuu..',
+    '..ussssssu..',
+    '..uskssksu..',
+    '..ussssssu..',
+    '..uussssuu..',
+    '..uLssssLu..',
+    '..LLLLLLLL..',
+    '.LLLLLLLLLL.',
+    '.sLLLLLLLLs.',
+    '.s.LLLLLL.s.',
+    '...jjjjjj...',
+    '...jj..jj...',
+    '...jj..jj...',
+    '...ss..ss...',
+    '..www..www..',
+  ],
   batman: [
     '..k......k..',
     '..kk....kk..',
@@ -439,6 +458,13 @@ const FRIENDS = {
       state.burglar || sideBusy() || Math.random() < 0.5
         ? [NEIGHBOR_DOOR, { x: 22, y: 70 }, { x: 36, y: 24, wait: 150 }, { x: 30, y: 76, wait: 120 }, NEIGHBOR_DOOR]
         : [SIDE_SPOT, { ...tilePoint(14, 10), wait: 180 }, SIDE_SPOT],
+  },
+  rachel: {
+    label: 'RACHEL',
+    hours: [9, 18],
+    exit: DOOR_SPOT,
+    speed: SPEED.visitor,
+    path: () => [DOOR_SPOT, { ...mid(), wait: 300 }, { ...mid(), wait: 300 }, DOOR_SPOT],
   },
   santa: {
     label: 'SANTA',
@@ -559,6 +585,7 @@ function reset() {
     nextFriend: 480,
     santaDay: -1,
     santaComing: false,
+    walkAway: 0,
   };
 }
 
@@ -681,13 +708,13 @@ function banner(text, t = 120) {
   state.banner = { text, t };
 }
 
-function badDog(reason, x, y) {
-  state.score = Math.min(state.score, 0);
+function badDog(reason, x, y, twice = false) {
+  state.score = twice ? (state.score > 0 ? -state.score : state.score * 2) : Math.min(state.score, 0);
   state.dog.barkMeter = 0;
   state.haloEarned = false;
   state.legendEarned = false;
   say(reason, x, y, '#ff5a5a');
-  banner('BAD DOG!', 180);
+  banner(twice ? 'VERY BAD DOG!' : 'BAD DOG!', 180);
   SFX.wipeout();
 }
 
@@ -836,6 +863,7 @@ function tally(who, what) {
 
 function scareOff(p, exit) {
   if (!p.fleeing) tally(p.kind ?? 'burglar', 'scared');
+  if (p.kind === 'rachel' && !p.fleeing) badDog('SCARED RACHEL', p.x + 12, p.y - 22, true);
   p.fleeing = true;
   p.path = [exit];
   p.step = 0;
@@ -861,6 +889,7 @@ function scareOffUnseen(p, spot) {
   award(POINTS.scaredOffUnseenFriend, label, spot.x, y);
   banner(`OOPS, IT WAS THE ${label}`);
   SFX.bad();
+  if (p.kind === 'rachel') badDog('SCARED RACHEL', spot.x, y - 8, true);
   state.people = state.people.filter(other => other !== p);
 }
 
@@ -891,7 +920,7 @@ addEventListener('keydown', e => {
 addEventListener('keyup', e => releaseKey(e.key.toLowerCase()));
 addEventListener('blur', () => held.clear());
 
-const busy = d => ['dig', 'beg', 'pee', 'poop', 'drink', 'eat'].includes(d.mode);
+const busy = d => ['dig', 'beg', 'pee', 'poop', 'drink', 'eat', 'walkies'].includes(d.mode);
 
 function bark() {
   const d = state.dog;
@@ -1012,6 +1041,7 @@ function askForPets() {
   const inReach = p => p && !p.hidden && dist(cx, cy, p.x + 12, p.y + 16) < 52;
 
   const friend = state.people.find(inReach);
+  if (friend?.kind === 'rachel' && !friend.fleeing) return startWalk(friend);
   if (friend) {
     const again = PET_AGAIN_TICKS[friend.kind];
     const ready = friend.pettedAt === undefined || (again && state.tick - friend.pettedAt >= again);
@@ -1035,6 +1065,43 @@ function askForPets() {
   }
 
   say('no one to pet me', cx, d.y - 10);
+}
+
+function startWalk(r) {
+  r.leash = true;
+  r.path = [GATE_SPOT];
+  r.step = 0;
+  r.wait = 0;
+  r.route = null;
+  state.dog.mode = 'walkies';
+  tally('rachel', 'pets');
+  banner('WALKIES!', 120);
+  SFX.great();
+}
+
+function walkies(d) {
+  if (state.walkAway > 0) {
+    if (--state.walkAway === 0) comeHome(d);
+    return;
+  }
+  const r = state.people.find(p => p.leash);
+  if (!r) {
+    d.mode = 'idle';
+    return;
+  }
+  moveToward(d, r.x - 4 - 16 * r.dir, r.y + 10, SPEED.walk);
+  d.walk++;
+}
+
+function comeHome(d) {
+  state.tiles = MAP.map(row => [...row]);
+  state.regrow = [];
+  state.wear = new Map();
+  state.bgDirty = true;
+  state.mapVersion++;
+  Object.assign(d, { mode: 'idle', x: GATE_X - 16, y: TILE + 2, dir: 1, bladder: 0, barkMeter: 0 });
+  banner('BACK FROM A WALK! YARD GOOD AS NEW', 180);
+  SFX.great();
 }
 
 function startPee() {
@@ -1196,6 +1263,7 @@ function rewardQuiet(d) {
 
 function updateDog() {
   const d = state.dog;
+  if (d.mode === 'walkies') return walkies(d);
   d.barkCooldown = Math.max(0, d.barkCooldown - 1);
   d.barkMeter = Math.max(0, d.barkMeter - BARK_METER.drain);
   rewardQuiet(d);
@@ -1610,6 +1678,7 @@ function spawnFriend() {
     state.santaDay = state.day;
     state.santaComing = Math.random() < SANTA.nightChance;
   }
+  if (kinds.includes('rachel') && Math.random() > RACHEL.chance) kinds.splice(kinds.indexOf('rachel'), 1);
   if (kinds.includes('santa') && !state.santaComing) kinds.splice(kinds.indexOf('santa'), 1);
   if (!kinds.length) return;
   const kind = kinds[Math.floor(Math.random() * kinds.length)];
@@ -1655,7 +1724,7 @@ function updatePeople() {
     }
     if (p.startled > 0) p.startled--;
     if (p.slip > 0) p.slip--;
-    p.avoidDog = state.dog.mode !== 'nap' && !(p.slip > 0);
+    p.avoidDog = state.dog.mode !== 'nap' && !(p.slip > 0) && !p.leash;
     if (!p.anchor || p.wait || dist(p.x, p.y, p.anchor.x, p.anchor.y) > 8) {
       p.anchor = { x: p.x, y: p.y, t: state.tick };
     } else if (state.tick - p.anchor.t > GUARD.stuckTicks) {
@@ -1668,6 +1737,13 @@ function updatePeople() {
     else {
       if (p.hunting) p.route = p.hunting = null;
       if (followPath(p, speed)) p.gone = true;
+    }
+    if (p.leash) {
+      if (p.gone) {
+        state.walkAway = RACHEL.walkTicks;
+        state.dog.y = -100;
+      }
+      continue;
     }
 
     if (tripped(p)) {
@@ -1729,6 +1805,7 @@ const isNight = () => hour() < 6 || hour() >= 20;
 const count = kind => state.squirrels.filter(s => s.kind === kind).length;
 
 function updateSpawns() {
+  if (state.dog.mode === 'walkies') return;
   const night = isNight();
   if (--state.nextSquirrel <= 0) {
     if (critterOut('squirrel') && count('squirrel') < CRITTERS.squirrel.max) spawnCritter('squirrel');
@@ -2104,13 +2181,14 @@ function shadow(x, y, w) {
 
 function drawDog() {
   const d = state.dog;
+  if (state.walkAway > 0) return;
   const side = d.dir > 0 ? 'R' : 'L';
   const stride = d.sprinting ? 2 : 3;
   let img = SPR.dogA[side];
   if (d.mode === 'nap') img = SPR.dogNap[side];
   else if (d.mode === 'beg' || d.mode === 'poop') img = SPR.dogSit[side];
   else if (d.mode === 'pee') img = SPR.dogPee[side];
-  else if (d.mode === 'walk' && (d.walk >> stride) % 2) img = SPR.dogB[side];
+  else if ((d.mode === 'walk' || d.mode === 'walkies') && (d.walk >> stride) % 2) img = SPR.dogB[side];
 
   const bob = d.mode === 'dig' ? 2 * ((state.tick >> 2) % 2) : d.mode === 'drink' || d.mode === 'eat' ? 2 : 0;
   const x = Math.round(d.x);

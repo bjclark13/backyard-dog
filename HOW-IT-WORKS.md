@@ -177,6 +177,8 @@ Two numbers make this a real choice rather than a free win. If about 1 in 3 nois
 
 The neighbor's house door always goes `*creak*`, because that noise can only be the neighbor. Barking it away still costs −150. But half the time the neighbor comes around the side of our house instead, waits by our back door, and leaves the same way. From the side they make the same random noises a burglar does, so a noise at the side is a gamble too.
 
+**Rachel** is the owner. She comes out the back door between 9am and 6pm, but only rarely: each time a friend is picked she stays in the running 30% of the time (`RACHEL.chance`), so she's about 1 in 20 daytime visits. Sit next to her (S/P) and it's `WALKIES!`: she heads for the gate, the dog follows (`walkies()`, with the dog in the busy `walkies` mode so no other controls work), and they're gone for 8 seconds (`RACHEL.walkTicks`). Nothing new spawns while you're out. When you come back, `comeHome()` copies `MAP` back into `state.tiles` and clears the regrow timers and grass wear, so every hole, trampled bed and dug-up plant is fixed. Poop and puddles stay, because those are your defenses. Scaring her off by any means calls `badDog(..., true)`, which flips a positive score negative or doubles a negative one.
+
 After midnight the late-night regulars take over. **Santa** comes at most once a night, and only on about 70% of nights (`SANTA.nightChance`). He comes through the gate, leaves a present at the back door (a package with `gift: true`, drawn red with a gold ribbon, that stays until about dawn), and leaves the same way. **Batman** drops in at the side, prowls two spots in the yard, and slips back out. Both are friends, so barking a noise away at 3am can still cost you. They each have a secret or two that the scoring list doesn't mention. Batman only comes when the side is clear (`sideClear`), the same way gate visitors wait for the gate.
 
 **One at a time at the gate.** `gateBusy()` is true while anyone is still unseen at the gate, and for 2 seconds after they step in (`GATE_GAP_TICKS`). Nobody new starts at the gate while it's busy, so two noises never overlap. Friends also stay away while a burglar is around.
@@ -319,6 +321,7 @@ All the values are in `POINTS` at the top of `game.js`:
 | Scare a squirrel off a plant it's eating | +25 |
 | Bark at a burglar | +25 |
 | Get pets from a friend (once each; the kid every 5s, `PET_AGAIN_TICKS`) | +50 |
+| Sit by Rachel: a walk that resets the yard (`comeHome()`) | no points, all damage undone |
 | Get pets from a burglar | −100 |
 | Napping | +1 / sec |
 | Stay quiet, every 10s without a bark | +5, +10, ... up to +25 |
@@ -340,6 +343,7 @@ All the values are in `POINTS` at the top of `game.js`:
 | Jump on a friend (head-first, moving toward them: `jumpedOn()`) | −250 |
 | Eat the burger off the grill (1 in 5: WORTH IT, +1000) | −300 |
 | **Fill the bark meter** | **BAD DOG: score to 0, or stays put if it's already below 0** |
+| **Scare Rachel off** | **VERY BAD DOG: score flips to negative, or doubles if it's already below 0** |
 
 **Bad dog is slow.** When the score is below zero, `dogPace()` drops the dog to 60% speed (`BAD_DOG_PACE`). Everyone else keeps their normal speed, so digging yourself into a hole makes it harder to climb out. The halo is the mirror image: it speeds *everything* up.
 

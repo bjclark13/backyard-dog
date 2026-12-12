@@ -284,6 +284,7 @@
       <tr><td>Drink from the water bowl</td><td>+15</td></tr>
       <tr><td>Scare a squirrel off a plant it's eating</td><td>+25</td></tr>
       <tr><td>Get pets from a friend (once each; the kid every 5 sec)</td><td>+50</td></tr>
+      <tr><td>Sit by Rachel (rare, daytime): she takes you on a walk and the yard comes back good as new</td><td>yard reset</td></tr>
       <tr><td>Bark at a burglar</td><td>+25</td></tr>
       <tr><td>Nap</td><td>+1 / sec</td></tr>
       <tr><td>Stay quiet (every 10 sec without barking, grows)</td><td>+5 up to +25</td></tr>
@@ -306,6 +307,7 @@
       <tr><td>Burglar gets inside</td><td>−1000</td></tr>
       <tr><td>Jump on a friend (run head-first into them)</td><td>−250</td></tr>
       <tr><td>Fill the bark meter</td><td>BAD DOG: score to 0 (stays put if already below)</td></tr>
+      <tr><td>Scare Rachel off</td><td>VERY BAD DOG: score flips negative (doubles if already below)</td></tr>
       <tr><td>Below 0 points</td><td>Bad dog: you move slower</td></tr>
       <tr><td>1,000 points</td><td>Angel Doggie: halo, 2× speed, 2× points</td></tr>
       <tr><td>10,000 points</td><td>You win! (and ???)</td></tr>
@@ -326,7 +328,7 @@
   <script>
     {
       const WHO = {
-        delivery: 'Delivery driver', visitor: 'Guest', kid: 'Kid', neighbor: 'Neighbor',
+        delivery: 'Delivery driver', visitor: 'Guest', kid: 'Kid', neighbor: 'Neighbor', rachel: 'Rachel',
         santa: 'Santa', batman: 'Batman', burglar: 'Burglar', cat: 'Cat',
         squirrel: 'Squirrel', rabbit: 'Rabbit', skunk: 'Skunk',
       };
