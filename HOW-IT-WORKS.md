@@ -327,6 +327,8 @@ All the values are in `POINTS` at the top of `game.js`:
 | Bark at a burglar | +25 |
 | Get pets from a friend (once each; the kid every 5s, `PET_AGAIN_TICKS`) | +50 |
 | Sit for pets while stinky (uses up that friend's pets) | −50 |
+| Summer: thirsty, 40s without a drink | −2 every 2s |
+| Fall harvest: each healthy bed tile or sunflower when winter starts | +5 |
 | Sit by Rachel: a walk that resets the yard (`comeHome()`) | no points, all damage undone |
 | Get pets from a burglar | −100 |
 | Napping | +1 / sec |
@@ -411,19 +413,24 @@ The halo and legend effects check the *current* score, so a BAD DOG takes them a
 
 The leaves are drawn once at startup onto their own small canvas (`canopy`) and copied each frame, like the sprites. Drawing about 2,000 single pixels every frame would be wasteful for something that never changes.
 
+## 16. Seasons (Michigan style)
+
+Each new day brings the next season, in the order `SEASONS = ['SPRING', 'SUMMER', 'FALL', 'WINTER']`, starting from a random one. `nextSeason()` runs at midnight, shows a banner, and sets `bgDirty` so the yard redraws in the new colors. The season shows on the second HUD row (or `RAIN` while it's raining). Seasons use the game's days, not the real date, so you actually see them change.
+
+| Season | Looks | Rules (`WEATHER`) |
+|---|---|---|
+| Spring | green grass, rain streaks | Each game hour `updateRain()` may start or stop a shower. Rain waters every fertilized hole (`f`) for you. |
+| Summer | yellower grass | Plants grow twice as fast. The water bowl takes twice as long to refill, and 40 seconds without a drink starts `THIRSTY` (−2 every 2s). |
+| Fall | orange trees, falling leaves | Squirrels come twice as often. When fall turns into winter, `harvestPoints()` pays +5 for every healthy bed tile and sunflower. |
+| Winter | snow, bare trees, snowflakes | Long nights (5pm to 8am in `isNight()` and `darkness()`), so twice as many burglars for longer. Santa only comes in winter, and deliveries are three times as likely, so more packages wait at the door. People and burglars walk 20% slower in the snow (`snowPace()`). Garden beds are dormant under the snow, so trampling them costs nothing, and seedlings don't grow. Skunks show up half as often. |
+
+**Tracks in the snow.** In winter `updateTracks()` drops a footprint every 7 pixels for the dog, visitors, burglars and critters, alternating left and right feet. Each print fades over 40 seconds (`trackTicks`), and `drawTracks()` draws them under everything else. A burglar's trail shows the route they took, so you can see where the next one will probably come through.
+
+**How the colors work.** `grass()` reads its three colors from `GRASS_LOOK[season()]`, and every tile with a grass base uses it, so the whole yard changes at once. Trees use `CANOPY_LOOK`. The big tree's canopy is pre-drawn once per season into `CANOPIES`, and winter draws bare branches with snow on top instead (`bareBranches()`). In winter, `drawBackground()` also sprinkles snow over every tile except the house. Weather particles (`drawWeather()`) aren't stored anywhere: each flake's position is worked out from `state.tick` and its index, so they cost nothing to keep around.
+
 ## Things to try next
 
 1. **You come out and yell.** Add an owner sprite that walks out the back door when the bark meter goes red.
 2. **Give the dog a name.** Show it in `drawHud()`.
 3. **Add a bone.** Hide a bone somewhere in the yard that you can dig up, so digging isn't always bad.
 4. **Save a high score** with `localStorage.setItem('best', state.score)`.
-5. **Seasons (Michigan style).** Each new day brings the next season, starting from a random one, instead of using the real date (otherwise you'd never see a change). Ideas for each season:
-   - **Spring:** rain showers water fertilized holes for you.
-   - **Summer:** plants grow faster (a shorter `SPROUT.growTicks`). The water bowl dries out faster, and going too long without a drink costs points (like HOLDING IT, but thirsty).
-   - **Fall:** orange trees, falling leaves, and more squirrels.
-   - **Winter:** snow on the ground, and people slow down in it. **Santa only comes in winter.** Skunks don't hibernate: fewer come out during cold snaps, more on milder nights (late winter is their mating season). Rabbits stay active and might go after the garden harder, since there's little else to eat.
-     - **Tracks in the snow:** everyone leaves footprints that fade after a while: the dog, rabbits, visitors and burglars. A burglar's trail shows the route they took, so you can read where the next one will probably go.
-     - **More burglar pressure:** longer nights (dark about 5pm to 8am instead of 8pm to 6am, by changing `isNight()`), and since night doubles burglars, that's more burglars with no separate rule. Holiday deliveries are more frequent too, so more packages sit at the door, each one a −1500 risk. The garden worries you less and guarding the door through long dark nights takes over.
-     - **Plants (undecided):** one option is frozen ground plus dormant beds. You can't dig (`too frozen`), so no holes and no planting, but trampling a bed under snow costs nothing. The garden stops being a worry and winter becomes about burglars, made harder by having no holes, and easier by the tracks and slower people.
-
-   The visuals are a seasonal grass color in `grass()`, tree colors in `drawBackground()` and the `canopy` canvas, and weather particles drawn before `drawNight()`. Show the season on the second HUD row.

@@ -68,6 +68,8 @@ const POINTS = {
   catGotAway: -150,
   stinky: -25,
   stinkyPets: -50,
+  thirsty: -2,
+  harvest: 5,
   holdingIt: -2,
   savedPlant: 25,
   drink: 15,
@@ -97,6 +99,16 @@ const BARK_METER = { perBark: 12, atNothing: 6, atFriend: 12, drain: 0.1, warn: 
 const CLOCK = { minutesPerTick: 0.06, lateNightVisitsFaster: 2 };
 const RACHEL = { chance: 0.3, walkTicks: 480 };
 const SANTA = { giftTicks: 6000 };
+const SEASONS = ['SPRING', 'SUMMER', 'FALL', 'WINTER'];
+const SEASON_BANNERS = { SPRING: 'SPRING! APRIL SHOWERS', SUMMER: 'SUMMER! HOT DOG', FALL: 'FALL COLORS', WINTER: 'MICHIGAN WINTER' };
+const SEASON_COLORS = { SPRING: '#8fd14f', SUMMER: '#ffe14d', FALL: '#e0902a', WINTER: '#bfe9ff' };
+const WEATHER = {
+  rainStart: 0.3, rainStop: 0.4, summerGrowth: 2, summerRefill: 2, thirstTicks: 2400,
+  fallSquirrels: 2, snowPace: 0.8, winterSkunks: 0.5, winterDeliveries: 3, trackTicks: 2400, trackStep: 7, maxTracks: 500,
+};
+const season = () => SEASONS[state.season];
+const isWinter = () => season() === 'WINTER';
+const snowPace = () => (isWinter() ? WEATHER.snowPace : 1);
 const NIGHTLY = { kinds: ['santa', 'batman'], hurryAfter: 3 };
 const PACKAGE_TICKS = 3000;
 const realMinutes = () => new Date().getHours() * 60 + new Date().getMinutes();
@@ -566,7 +578,7 @@ function reset() {
     bgDirty: true,
     dog: {
       x: 192, y: 100, dir: 1, mode: 'idle', timer: 0, walk: 0, sprinting: false,
-      barkCooldown: 0, barkAnim: 0, barks: [], barkMeter: 0, napTicks: 0, lastBark: 0, quietStreak: 0, lastTile: -1, bladder: 30, bowels: 10, stink: 0,
+      barkCooldown: 0, barkAnim: 0, barks: [], barkMeter: 0, napTicks: 0, lastBark: 0, quietStreak: 0, lastTile: -1, bladder: 30, bowels: 10, stink: 0, lastDrink: 0,
     },
     squirrels: [],
     burglar: null,
@@ -598,6 +610,9 @@ function reset() {
     nextFriend: 480,
     visited: {},
     walkAway: 0,
+    season: Math.floor(Math.random() * SEASONS.length),
+    raining: false,
+    tracks: [],
     lilacHits: {},
     sprouts: [],
     peek: 0,
@@ -1227,8 +1242,13 @@ function ruinSprout(x, y) {
 }
 
 function updateSprouts() {
+  if (state.raining && state.tick % 60 === 0) {
+    state.tiles.forEach((row, r) => row.forEach((ch, c) => ch === 'f' && plantSeed(c * TILE + 8, r * TILE + 8)));
+  }
+  if (isWinter()) return;
   for (const s of state.sprouts) {
-    if (--s.t > 0) continue;
+    s.t -= season() === 'SUMMER' ? WEATHER.summerGrowth : 1;
+    if (s.t > 0) continue;
     state.tiles[s.r][s.c] = 'g';
     state.bgDirty = true;
     state.mapVersion++;
@@ -1255,7 +1275,8 @@ function steppedInPoop(p) {
 function drink() {
   const d = state.dog;
   state.bowl.full = false;
-  state.bowl.refill = BOWL_REFILL_TICKS;
+  state.bowl.refill = BOWL_REFILL_TICKS * (season() === 'SUMMER' ? WEATHER.summerRefill : 1);
+  d.lastDrink = state.tick;
   d.bladder = Math.min(100, d.bladder + BLADDER.perDrink);
   award(POINTS.drink, 'SLURP', BOWL.x, BOWL.y - 20);
   SFX.good();
@@ -1332,6 +1353,7 @@ function trample() {
   d.feetTile = key;
   if (tileAt(fx, fy) === 'B') return brushLilac(d, fx, fy);
   if (isSprout(tileAt(fx, fy))) return entered && ruinSprout(fx, fy);
+  if (isWinter()) return;
   d.lilacTile = -1;
   if (!isGarden(tileAt(fx, fy)) && tileAt(fx, fy) !== 's') return;
   state.tidyToday = false;
@@ -1383,6 +1405,7 @@ function updateDog() {
   if (!busy(d) && state.tick % HOLDING_EVERY === 0) {
     if (d.bladder >= BLADDER.warnAt) award(POINTS.holdingIt, 'HOLDING IT', d.x + 16, d.y - 10);
     if (d.bowels >= POOP.warnAt) award(POINTS.holdingIt, 'HOLDING IT', d.x + 16, d.y - 18);
+    if (season() === 'SUMMER' && state.tick - d.lastDrink > WEATHER.thirstTicks) award(POINTS.thirsty, 'THIRSTY', d.x + 16, d.y - 26);
   }
   if (d.bowels >= 100 && !busy(d)) {
     d.mode = 'poop';
@@ -1717,7 +1740,7 @@ function updateBurglar() {
     if (!(b.slowed > 0)) say('ew', b.x + 12, b.y - 6);
     b.slowed = PUDDLE.slowTicks;
   } else if (b.slowed > 0) b.slowed--;
-  const pace = (b.fleeing ? FLEE_SPEEDUP : 1) * (b.slowed > 0 ? PUDDLE.slowBy : 1);
+  const pace = (b.fleeing ? FLEE_SPEEDUP : 1) * (b.slowed > 0 ? PUDDLE.slowBy : 1) * snowPace();
 
   if (b.frozen > 0) {
     b.frozen--;
@@ -1786,12 +1809,14 @@ function spawnFriend() {
     const [open, close] = FRIENDS[k].hours;
     const gateClear = FRIENDS[k].exit !== GATE_SPOT || (!gateBusy() && !state.burglar);
     const sideClear = FRIENDS[k].exit !== SIDE_SPOT || (!sideBusy() && !state.burglar);
-    return h >= open && h < close && gateClear && sideClear && !state.people.some(p => p.kind === k);
+    const inSeason = k !== 'santa' || isWinter();
+    return h >= open && h < close && gateClear && sideClear && inSeason && !state.people.some(p => p.kind === k);
   });
   if (kinds.includes('rachel') && Math.random() > RACHEL.chance) kinds.splice(kinds.indexOf('rachel'), 1);
   const open = kinds.filter(k => !NIGHTLY.kinds.includes(k) || state.visited[k] !== state.day);
   const due = h >= NIGHTLY.hurryAfter ? open.filter(k => NIGHTLY.kinds.includes(k)) : [];
   const choices = due.length ? due : open;
+  if (isWinter() && choices.includes('delivery')) for (let i = 1; i < WEATHER.winterDeliveries; i++) choices.push('delivery');
   if (!choices.length) return;
   const kind = choices[Math.floor(Math.random() * choices.length)];
   if (NIGHTLY.kinds.includes(kind)) state.visited[kind] = state.day;
@@ -1844,7 +1869,7 @@ function updatePeople() {
       p.anchor = null;
     }
     const boost = p.fleeing ? FLEE_SPEEDUP : p.startled > 0 ? 2 : 1;
-    const speed = FRIENDS[p.kind].speed * boost;
+    const speed = FRIENDS[p.kind].speed * boost * snowPace();
     if (p.kind === 'batman' && !p.fleeing && state.burglar && !state.burglar.hidden) hunt(p, state.burglar);
     else {
       if (p.hunting) p.route = p.hunting = null;
@@ -1897,13 +1922,59 @@ function updateMealsAndCookouts(before) {
   }
 }
 
+function nextSeason() {
+  const harvest = season() === 'FALL' ? harvestPoints() : 0;
+  state.season = (state.season + 1) % SEASONS.length;
+  state.raining = false;
+  state.tracks = [];
+  state.dog.lastDrink = state.tick;
+  state.bgDirty = true;
+  banner(harvest ? `HARVEST +${harvest}! ${SEASON_BANNERS[season()]}` : SEASON_BANNERS[season()], 180);
+  SFX.good();
+}
+
+function harvestPoints() {
+  const healthy = state.tiles.flat().filter(ch => isGarden(ch) || ch === 'g').length;
+  if (healthy) award(healthy * POINTS.harvest, 'HARVEST', state.dog.x + 16, state.dog.y - 18);
+  return healthy * POINTS.harvest;
+}
+
+function updateRain() {
+  if (season() !== 'SPRING') return (state.raining = false);
+  if (Math.random() < (state.raining ? WEATHER.rainStop : WEATHER.rainStart)) {
+    state.raining = !state.raining;
+    if (state.raining) banner('RAIN!', 90);
+  }
+}
+
+function stamp(e, x, y, kind) {
+  if (e.lastPrint && dist(x, y, e.lastPrint.x, e.lastPrint.y) < WEATHER.trackStep) return;
+  e.lastPrint = { x, y };
+  e.leftFoot = !e.leftFoot;
+  state.tracks.push({ x: x + (e.leftFoot ? -2 : 2), y, t: WEATHER.trackTicks, kind });
+}
+
+function updateTracks() {
+  if (!isWinter()) return;
+  const d = state.dog;
+  if (state.walkAway <= 0) stamp(d, d.x + 16, d.y + 21, 'dog');
+  for (const p of state.people) if (!p.hidden) stamp(p, p.x + PERSON_FEET.x, p.y + PERSON_FEET.y, 'person');
+  const b = state.burglar;
+  if (b && !b.hidden) stamp(b, b.x + PERSON_FEET.x, b.y + PERSON_FEET.y, 'burglar');
+  for (const s of state.squirrels) stamp(s, s.x, s.y + 4, 'critter');
+  for (const t of state.tracks) t.t--;
+  state.tracks = state.tracks.filter(t => t.t > 0).slice(-WEATHER.maxTracks);
+}
+
 function updateClock() {
   const before = state.minutes;
   state.minutes += CLOCK.minutesPerTick;
   updateMealsAndCookouts(before);
+  if (Math.floor(before / 60) !== Math.floor(state.minutes / 60)) updateRain();
   if (state.minutes >= 24 * 60) {
     state.minutes -= 24 * 60;
     state.day++;
+    nextSeason();
     if (state.tidyToday) {
       award(POINTS.tidyDay, 'TIDY YARD', state.dog.x + 16, state.dog.y - 10);
       banner('TIDY YARD! A WHOLE DAY', 180);
@@ -1913,7 +1984,7 @@ function updateClock() {
   }
 }
 
-const isNight = () => hour() < 6 || hour() >= 20;
+const isNight = () => (isWinter() ? hour() < 8 || hour() >= 17 : hour() < 6 || hour() >= 20);
 
 const count = kind => state.squirrels.filter(s => s.kind === kind).length;
 
@@ -1922,7 +1993,7 @@ function updateSpawns() {
   const night = isNight();
   if (--state.nextSquirrel <= 0) {
     if (critterOut('squirrel') && count('squirrel') < CRITTERS.squirrel.max) spawnCritter('squirrel');
-    state.nextSquirrel = between(SPAWN.squirrel);
+    state.nextSquirrel = Math.round(between(SPAWN.squirrel) / (season() === 'FALL' ? WEATHER.fallSquirrels : 1));
   }
   if (--state.nextRabbit <= 0) {
     if (critterOut('rabbit') && count('rabbit') < CRITTERS.rabbit.max) spawnCritter('rabbit');
@@ -1933,7 +2004,7 @@ function updateSpawns() {
     state.nextCat = between(SPAWN.cat);
   }
   if (!state.skunk && --state.nextSkunk <= 0) {
-    if (night) spawnSkunk();
+    if (night && (!isWinter() || Math.random() < WEATHER.winterSkunks)) spawnSkunk();
     state.nextSkunk = between(SPAWN.skunk);
   }
   state.nextBurglar -= night ? SPAWN.nightBurglars - 1 : 0;
@@ -1986,6 +2057,7 @@ function update() {
   updatePeople();
   updateRegrow();
   updateSprouts();
+  updateTracks();
   updateSpawns();
   updateEffects();
   if (state.peek > 0) state.peek--;
@@ -2035,11 +2107,19 @@ function hash(...nums) {
   return h >>> 0;
 }
 
+const GRASS_LOOK = {
+  SPRING: ['#5aa83c', '#4a9430', '#7cc850'],
+  SUMMER: ['#6aa834', '#5a9a2c', '#c8d050'],
+  FALL: ['#7a9a3a', '#6a8a30', '#e0902a'],
+  WINTER: ['#e8eef3', '#cfdae3', '#ffffff'],
+};
+
 function grass(g, x, y, c, r) {
-  px(g, x, y, 16, 16, '#5aa83c');
+  const [base, dark, light] = GRASS_LOOK[season()];
+  px(g, x, y, 16, 16, base);
   for (let i = 0; i < 8; i++) {
     const h = hash(c, r, i);
-    px(g, x + (h % 16), y + ((h >> 5) % 15), 1, 2, i % 3 ? '#4a9430' : '#7cc850');
+    px(g, x + (h % 16), y + ((h >> 5) % 15), 1, 2, i % 3 ? dark : light);
   }
 }
 
@@ -2283,13 +2363,24 @@ const TILE_ART = {
 
 function drawBackground() {
   state.tiles.forEach((row, r) => row.forEach((ch, c) => TILE_ART[ch](bctx, c * TILE, r * TILE, c, r)));
+  if (isWinter()) {
+    state.tiles.forEach((row, r) => row.forEach((ch, c) => {
+      if ('HWD'.includes(ch)) return;
+      for (let i = 0; i < 7; i++) {
+        const h = hash(c, r, i, 23);
+        px(bctx, c * TILE + (h % 15), r * TILE + ((h >> 4) % 15), 2, 1, '#ffffff');
+      }
+    }));
+  }
+  const [, mid, light, top] = CANOPY_LOOK[season()];
   state.tiles.forEach((row, r) => row.forEach((ch, c) => {
     if (ch !== 'T') return;
     const x = c * TILE + 8;
     const y = r * TILE + 2;
-    blob(bctx, x, y, 9, '#2e6b2e');
-    blob(bctx, x - 2, y - 2, 5, '#3f8a3a');
-    blob(bctx, x - 3, y - 4, 2, '#5aa83c');
+    if (isWinter()) return bareBranches(bctx, x, y + 2, 7);
+    blob(bctx, x, y, 9, mid);
+    blob(bctx, x - 2, y - 2, 5, light);
+    blob(bctx, x - 3, y - 4, 2, top);
   }));
   const { x, y, trunkY } = BIG_TREE;
   px(bctx, x - 4, trunkY - 20, 8, ROWS * TILE - TILE - trunkY + 20, '#5a3a1e');
@@ -2298,21 +2389,43 @@ function drawBackground() {
   state.bgDirty = false;
 }
 
-const canopy = document.createElement('canvas');
-canopy.width = 64;
-canopy.height = 64;
-{
-  const g = canopy.getContext('2d');
-  const m = 32;
-  blob(g, m, m + 4, 22, '#24592a');
-  blob(g, m - 10, m - 2, 13, '#2e6b2e');
-  blob(g, m + 9, m - 6, 12, '#2e6b2e');
-  blob(g, m - 6, m - 8, 8, '#3f8a3a');
-  blob(g, m - 9, m - 11, 3, '#5aa83c');
+const CANOPY_LOOK = {
+  SPRING: ['#24592a', '#2e6b2e', '#3f8a3a', '#5aa83c'],
+  SUMMER: ['#1e4f24', '#24592a', '#2e6b2e', '#4a9430'],
+  FALL: ['#8a3418', '#b8541e', '#d8802a', '#f0c040'],
+  WINTER: ['#5a3a1e', '#5a3a1e', '#7a5030', '#ffffff'],
+};
+
+function bareBranches(g, x, y, size) {
+  for (const [dx, dy] of [[-1, -1], [1, -1], [-1, -0.4], [1, -0.5], [0, -1]]) {
+    for (let i = 1; i <= size; i++) px(g, Math.round(x + dx * i), Math.round(y + dy * i), 2, 2, i < size / 2 ? '#5a3a1e' : '#7a5030');
+    px(g, Math.round(x + dx * size), Math.round(y + dy * size) - 1, 3, 1, '#ffffff');
+  }
 }
 
+const CANOPIES = Object.fromEntries(SEASONS.map(name => {
+  const c = document.createElement('canvas');
+  c.width = 64;
+  c.height = 64;
+  const g = c.getContext('2d');
+  const m = 32;
+  const [deep, mid, light, top] = CANOPY_LOOK[name];
+  if (name === 'WINTER') {
+    bareBranches(g, m, m + 20, 16);
+    bareBranches(g, m - 8, m + 8, 9);
+    bareBranches(g, m + 9, m + 6, 9);
+  } else {
+    blob(g, m, m + 4, 22, deep);
+    blob(g, m - 10, m - 2, 13, mid);
+    blob(g, m + 9, m - 6, 12, mid);
+    blob(g, m - 6, m - 8, 8, light);
+    blob(g, m - 9, m - 11, 3, top);
+  }
+  return [name, c];
+}));
+
 function drawBigTreeCanopy() {
-  ctx.drawImage(canopy, BIG_TREE.x - 32, BIG_TREE.y - 36);
+  ctx.drawImage(CANOPIES[season()], BIG_TREE.x - 32, BIG_TREE.y - 36);
 }
 
 function sprite(img, x, y) {
@@ -2418,10 +2531,40 @@ function drawCue(p) {
 
 function darkness() {
   const h = hour();
-  if (h < 5 || h >= 21) return 0.5;
-  if (h < 7) return (0.5 * (7 - h)) / 2;
-  if (h < 18) return 0;
-  return (0.5 * (h - 18)) / 3;
+  const [dawn, light, dusk, dark] = isWinter() ? [6, 8.5, 15.5, 18] : [5, 7, 18, 21];
+  if (h < dawn || h >= dark) return 0.5;
+  if (h < light) return (0.5 * (light - h)) / (light - dawn);
+  if (h < dusk) return 0;
+  return (0.5 * (h - dusk)) / (dark - dusk);
+}
+
+const TRACK_LOOK = { dog: [2, 2, '#9aa8b4'], person: [2, 3, '#8a98a8'], burglar: [2, 3, '#7a8898'], critter: [1, 1, '#a8b4c0'] };
+
+function drawTracks() {
+  for (const t of state.tracks) {
+    const [w, h, color] = TRACK_LOOK[t.kind];
+    ctx.globalAlpha = Math.min(1, t.t / 600) * 0.8;
+    px(ctx, Math.round(t.x), Math.round(t.y), w, h, color);
+  }
+  ctx.globalAlpha = 1;
+}
+
+function drawWeather() {
+  const t = state.tick;
+  const yardH = ROWS * TILE;
+  if (state.raining) {
+    for (let i = 0; i < 60; i++) px(ctx, Math.round((i * 53 + t * 1.5) % W), Math.round((i * 97 + t * 6) % yardH), 1, 4, 'rgba(170,200,255,0.6)');
+  } else if (isWinter()) {
+    for (let i = 0; i < 40; i++) {
+      const x = (i * 71 + Math.sin((t + i * 40) / 40) * 6 + W) % W;
+      px(ctx, Math.round(x), Math.round((i * 113 + t * 0.6) % yardH), 2, 2, 'rgba(255,255,255,0.9)');
+    }
+  } else if (season() === 'FALL') {
+    for (let i = 0; i < 10; i++) {
+      const x = (i * 97 + Math.sin((t + i * 60) / 30) * 10 + t * 0.3 + W) % W;
+      px(ctx, Math.round(x), Math.round((i * 61 + t * 0.5) % yardH), 2, 2, i % 2 ? '#e0902a' : '#c0441e');
+    }
+  }
 }
 
 function drawNight() {
@@ -2530,6 +2673,7 @@ function drawHud() {
   drawMeter('BARK', 4, 100, d.barkMeter, '#8fd14f', BARK_METER.warn);
   drawUpMeter('PEE', 152, d.bladder, BLADDER.reliefAt, BLADDER.warnAt, ['#8a7a2a', '#ffe14d']);
   drawUpMeter('POO', 190, d.bowels, POOP.readyAt, POOP.warnAt, ['#6b4a2b', '#c8945a']);
+  text(state.raining ? 'RAIN' : season(), W - 4, 15, SEASON_COLORS[season()], 'right');
 }
 
 function drawUpMeter(label, x, value, readyAt, warnAt, [notReady, ready]) {
@@ -2558,6 +2702,7 @@ function draw() {
 
   ctx.save();
   ctx.translate(0, HUD);
+  drawTracks();
   state.packages.forEach(drawPackage);
   state.puddles.forEach(drawPuddle);
   state.poops.forEach(drawPoop);
@@ -2580,6 +2725,7 @@ function draw() {
 
   for (const p of state.particles) px(ctx, Math.round(p.x), Math.round(p.y), 2, 2, p.color);
   drawBigTreeCanopy();
+  drawWeather();
   drawNight();
   state.hearts.forEach(h => sprite(SPR.heart.R, h.x, h.y));
   unseen().forEach(drawCue);
