@@ -69,6 +69,7 @@ const POINTS = {
   stinky: -25,
   stinkyPets: -50,
   thirsty: -2,
+  muddyDeck: -10,
   harvest: 5,
   holdingIt: -2,
   savedPlant: 25,
@@ -96,7 +97,7 @@ const POINTS = {
 };
 
 const BARK_METER = { perBark: 12, atNothing: 6, atFriend: 12, drain: 0.1, warn: 70 };
-const CLOCK = { minutesPerTick: 0.06, lateNightVisitsFaster: 2 };
+const CLOCK = { minutesPerTick: 0.1, lateNightVisitsFaster: 2 };
 const RACHEL = { chance: 0.3, walkTicks: 480 };
 const SANTA = { giftTicks: 6000 };
 const SEASONS = ['SPRING', 'SUMMER', 'FALL', 'WINTER'];
@@ -104,12 +105,20 @@ const SEASON_BANNERS = { SPRING: 'SPRING! APRIL SHOWERS', SUMMER: 'SUMMER! HOT D
 const SEASON_COLORS = { SPRING: '#8fd14f', SUMMER: '#ffe14d', FALL: '#e0902a', WINTER: '#bfe9ff' };
 const WEATHER = {
   rainStart: 0.3, rainStop: 0.4, summerGrowth: 2, summerRefill: 2, thirstTicks: 2400,
-  fallSquirrels: 2, snowPace: 0.8, winterSkunks: 0.5, winterDeliveries: 3, trackTicks: 2400, trackStep: 7, maxTracks: 500,
+  fallSquirrels: 2, snowPace: 0.8, winterSkunks: 0.5, winterDeliveries: 3, trackTicks: 2400, trackStep: 7, maxTracks: 500, muddyPrints: 12,
 };
 const season = () => SEASONS[state.season];
 const isWinter = () => season() === 'WINTER';
 const snowPace = () => (isWinter() ? WEATHER.snowPace : 1);
-const NIGHTLY = { kinds: ['santa', 'batman'], hurryAfter: 3 };
+const NIGHTLY = { visits: { santa: 1, batman: 2 }, hurry: [23, 6], retryTicks: 120 };
+const isNightly = k => k in NIGHTLY.visits;
+const visitsTonight = k => (state.visited[k]?.night === nightOf() ? state.visited[k].n : 0);
+const owesVisit = k => visitsTonight(k) < NIGHTLY.visits[k];
+const nightOf = () => state.day - (hour() < 12 ? 1 : 0);
+const inHours = (h, [open, close]) => (open < close ? h >= open && h < close : h >= open || h < close);
+const nightlyDue = () =>
+  inHours(hour(), NIGHTLY.hurry) &&
+  Object.keys(NIGHTLY.visits).some(k => owesVisit(k) && (k !== 'santa' || isWinter()) && !state.people.some(p => p.kind === k));
 const PACKAGE_TICKS = 3000;
 const realMinutes = () => new Date().getHours() * 60 + new Date().getMinutes();
 const HEARING_TICKS = 180;
@@ -493,14 +502,14 @@ const FRIENDS = {
   },
   santa: {
     label: 'SANTA',
-    hours: [0, 6],
+    hours: [21, 6],
     exit: GATE_SPOT,
     speed: SPEED.santa,
     path: () => [GATE_SPOT, mid(), { ...DOOR_SPOT, wait: 90, drop: true }, mid(), GATE_SPOT],
   },
   batman: {
     label: 'BATMAN',
-    hours: [0, 6],
+    hours: [21, 6],
     exit: SIDE_SPOT,
     speed: SPEED.batman,
     path: () => [SIDE_SPOT, { ...mid(), wait: 150 }, { ...mid(), wait: 150 }, SIDE_SPOT],
@@ -1166,10 +1175,10 @@ function pee() {
   d.bladder = 0;
   const { x, y } = dogFeet(d);
   const t = tileAt(x, y);
-  if (t === 'f') return plantSeed(x, y);
+  if (t === 'f' && !isWinter()) return plantSeed(x, y);
   if (isSprout(t)) return ruinSprout(x, y);
 
-  if (isGarden(t) || t === 's') {
+  if (!isWinter() && (isGarden(t) || t === 's')) {
     damage(x, y, 'x');
     state.tidyToday = false;
     award(POINTS.peeOnPlants, 'PEED ON PLANTS', x, d.y - 10);
@@ -1204,7 +1213,7 @@ function poop() {
   const t = tileAt(x, y);
   if (t === 'h') return fertilize(x, y);
   if (isSprout(t)) return ruinSprout(x, y);
-  if (isGarden(t) || t === 's') {
+  if (!isWinter() && (isGarden(t) || t === 's')) {
     damage(x, y, 'x');
     state.tidyToday = false;
     award(POINTS.poopOnPlants, 'POOPED ON PLANTS', x, d.y - 10);
@@ -1332,7 +1341,7 @@ function finishAction() {
     } else if ('.lwyz'.includes(t)) {
       damage(fx, fy, 'h');
       award(POINTS.digGrass, 'HOLE', fx, d.y - 10);
-    } else if (isGarden(t) || 'sxBb'.includes(t)) {
+    } else if (!isWinter() && (isGarden(t) || 'sxBb'.includes(t))) {
       damage(fx, fy, 'u', false);
       if ('Bb'.includes(t)) award(POINTS.trampleLilac, 'LILACS', fx, d.y - 10);
       else award(POINTS.digGarden, 'GARDEN', fx, d.y - 10);
@@ -1353,8 +1362,8 @@ function trample() {
   d.feetTile = key;
   if (tileAt(fx, fy) === 'B') return brushLilac(d, fx, fy);
   if (isSprout(tileAt(fx, fy))) return entered && ruinSprout(fx, fy);
-  if (isWinter()) return;
   d.lilacTile = -1;
+  if (isWinter()) return winterStep(d, fx, fy, entered);
   if (!isGarden(tileAt(fx, fy)) && tileAt(fx, fy) !== 's') return;
   state.tidyToday = false;
   const tomato = MAP[Math.floor(fy / TILE)][Math.floor(fx / TILE)] === 'M';
@@ -1378,6 +1387,18 @@ function brushLilac(d, fx, fy) {
   damage(fx, fy, 'b');
   award(POINTS.trampleLilac, 'LILACS', fx, d.y - 10);
   SFX.bad();
+}
+
+function winterStep(d, fx, fy, entered) {
+  if (!entered) return;
+  const t = tileAt(fx, fy);
+  if (isGarden(t) || 'sxu'.includes(t)) {
+    if (!(d.muddy > 0)) award(POINTS.mud, 'MUDDY PAWS', fx, d.y - 10);
+    d.muddy = WEATHER.muddyPrints;
+  } else if (t === 'K' && d.muddy > 0) {
+    award(POINTS.muddyDeck, 'MUDDY DECK', fx, d.y - 10);
+    SFX.bad();
+  }
 }
 
 function rewardQuiet(d) {
@@ -1515,6 +1536,7 @@ function spawnCritter(kind) {
 const spawnSquirrel = () => spawnCritter('squirrel');
 
 function finishMunching(s) {
+  if (isWinter()) return;
   if (!CRITTERS[s.kind].eats.includes(tileAt(s.x, s.y))) return;
   damage(s.x, s.y, 'x');
   award(CRITTERS[s.kind].ate(), 'MUNCHED', s.x, s.y - 18);
@@ -1551,7 +1573,7 @@ function updateSquirrels() {
       }
     } else {
       if (dist(s.x, s.y, s.tx, s.ty) < 3) {
-        if (kind.eats.includes(tileAt(s.x, s.y))) {
+        if (!isWinter() && kind.eats.includes(tileAt(s.x, s.y))) {
           s.eating = kind.munch;
           say('munch', s.x, s.y - 18);
         }
@@ -1806,20 +1828,19 @@ function updateBurglar() {
 function spawnFriend() {
   const h = hour();
   const kinds = Object.keys(FRIENDS).filter(k => {
-    const [open, close] = FRIENDS[k].hours;
     const gateClear = FRIENDS[k].exit !== GATE_SPOT || (!gateBusy() && !state.burglar);
-    const sideClear = FRIENDS[k].exit !== SIDE_SPOT || (!sideBusy() && !state.burglar);
+    const sideClear = FRIENDS[k].exit !== SIDE_SPOT || (!sideBusy() && (!state.burglar || k === 'batman'));
     const inSeason = k !== 'santa' || isWinter();
-    return h >= open && h < close && gateClear && sideClear && inSeason && !state.people.some(p => p.kind === k);
+    return inHours(h, FRIENDS[k].hours) && gateClear && sideClear && inSeason && !state.people.some(p => p.kind === k);
   });
   if (kinds.includes('rachel') && Math.random() > RACHEL.chance) kinds.splice(kinds.indexOf('rachel'), 1);
-  const open = kinds.filter(k => !NIGHTLY.kinds.includes(k) || state.visited[k] !== state.day);
-  const due = h >= NIGHTLY.hurryAfter ? open.filter(k => NIGHTLY.kinds.includes(k)) : [];
+  const open = kinds.filter(k => !isNightly(k) || owesVisit(k));
+  const due = inHours(h, NIGHTLY.hurry) ? open.filter(isNightly) : [];
   const choices = due.length ? due : open;
   if (isWinter() && choices.includes('delivery')) for (let i = 1; i < WEATHER.winterDeliveries; i++) choices.push('delivery');
   if (!choices.length) return;
   const kind = choices[Math.floor(Math.random() * choices.length)];
-  if (NIGHTLY.kinds.includes(kind)) state.visited[kind] = state.day;
+  if (isNightly(kind)) state.visited[kind] = { night: nightOf(), n: visitsTonight(kind) + 1 };
   const path = FRIENDS[kind].path();
   const cue = path[0] === NEIGHBOR_DOOR || path[0] === DOOR_SPOT ? 'creak' : randomGateCue();
   state.people.push({
@@ -1925,6 +1946,11 @@ function updateMealsAndCookouts(before) {
 function nextSeason() {
   const harvest = season() === 'FALL' ? harvestPoints() : 0;
   state.season = (state.season + 1) % SEASONS.length;
+  if (isWinter()) {
+    state.tiles = state.tiles.map((row, r) => row.map((ch, c) => (isSprout(ch) ? MAP[r][c] : ch)));
+    state.sprouts = [];
+    state.mapVersion++;
+  }
   state.raining = false;
   state.tracks = [];
   state.dog.lastDrink = state.tick;
@@ -1952,12 +1978,13 @@ function stamp(e, x, y, kind) {
   e.lastPrint = { x, y };
   e.leftFoot = !e.leftFoot;
   state.tracks.push({ x: x + (e.leftFoot ? -2 : 2), y, t: WEATHER.trackTicks, kind });
+  if (kind === 'mud') e.muddy--;
 }
 
 function updateTracks() {
   if (!isWinter()) return;
   const d = state.dog;
-  if (state.walkAway <= 0) stamp(d, d.x + 16, d.y + 21, 'dog');
+  if (state.walkAway <= 0) stamp(d, d.x + 16, d.y + 21, d.muddy > 0 ? 'mud' : 'dog');
   for (const p of state.people) if (!p.hidden) stamp(p, p.x + PERSON_FEET.x, p.y + PERSON_FEET.y, 'person');
   const b = state.burglar;
   if (b && !b.hidden) stamp(b, b.x + PERSON_FEET.x, b.y + PERSON_FEET.y, 'burglar');
@@ -2013,8 +2040,9 @@ function updateSpawns() {
     else spawnBurglar();
   }
   if (--state.nextFriend <= 0) {
-    if (state.people.length < 2) spawnFriend();
+    if (state.people.length < 2 || nightlyDue()) spawnFriend();
     state.nextFriend = Math.round(between(SPAWN.friend) / (hour() < 6 ? CLOCK.lateNightVisitsFaster : 1));
+    if (nightlyDue()) state.nextFriend = Math.min(state.nextFriend, NIGHTLY.retryTicks);
   }
 }
 
@@ -2365,6 +2393,11 @@ function drawBackground() {
   state.tiles.forEach((row, r) => row.forEach((ch, c) => TILE_ART[ch](bctx, c * TILE, r * TILE, c, r)));
   if (isWinter()) {
     state.tiles.forEach((row, r) => row.forEach((ch, c) => {
+      if ('PLMsx'.includes(ch)) soil(bctx, c * TILE, r * TILE, c, r);
+      if (ch === 'B') {
+        grass(bctx, c * TILE, r * TILE, c, r);
+        bareBranches(bctx, c * TILE + 8, r * TILE + 14, 5);
+      }
       if ('HWD'.includes(ch)) return;
       for (let i = 0; i < 7; i++) {
         const h = hash(c, r, i, 23);
@@ -2538,7 +2571,7 @@ function darkness() {
   return (0.5 * (h - dusk)) / (dark - dusk);
 }
 
-const TRACK_LOOK = { dog: [2, 2, '#9aa8b4'], person: [2, 3, '#8a98a8'], burglar: [2, 3, '#7a8898'], critter: [1, 1, '#a8b4c0'] };
+const TRACK_LOOK = { mud: [2, 2, '#6b4423'], dog: [2, 2, '#9aa8b4'], person: [2, 3, '#8a98a8'], burglar: [2, 3, '#7a8898'], critter: [1, 1, '#a8b4c0'] };
 
 function drawTracks() {
   for (const t of state.tracks) {
