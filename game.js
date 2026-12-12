@@ -2437,7 +2437,7 @@ function drawBackground() {
     if (ch !== 'T') return;
     const x = c * TILE + 8;
     const y = r * TILE + 2;
-    if (c === EVERGREEN.c && r === EVERGREEN.r) return pine(bctx, x, y - 10);
+    if (c === EVERGREEN.c && r === EVERGREEN.r) return pine(bctx, x, PINE_TOP);
     if (isWinter()) return bareBranches(bctx, x, y + 2, 7);
     blob(bctx, x, y, 9, mid);
     blob(bctx, x - 2, y - 2, 5, light);
@@ -2459,7 +2459,8 @@ const CANOPY_LOOK = {
 };
 
 const EVERGREEN = { c: COLS - 1, r: 1 };
-const PINE_TIERS = [[0, 5, 3], [4, 6, 5], [8, 7, 7]];
+const PINE_TIERS = [[0, 6, 3], [4, 7, 5], [9, 8, 7], [15, 9, 8]];
+const PINE_TOP = EVERGREEN.r * TILE - 16;
 
 function pine(g, cx, top) {
   for (const [dy, h, half] of PINE_TIERS) {
@@ -2472,13 +2473,16 @@ function pine(g, cx, top) {
   }
 }
 
-const LIGHT_SPOTS = [[0, 2], [-2, 5], [2, 6], [-2, 9], [1, 10], [3, 11], [-5, 13], [-1, 13], [5, 14], [2, 14]];
+const LIGHT_SPOTS = [
+  [0, 2], [-2, 4], [1, 6], [-3, 9], [2, 9], [-2, 11], [1, 12], [4, 14], [-4, 14], [-6, 16],
+  [5, 16], [0, 17], [-3, 18], [3, 19], [-5, 21], [1, 21], [5, 21], [-7, 23], [3, 23], [7, 23],
+];
 const LIGHT_COLORS = ['#ff4a4a', '#4dc3ff', '#ffe14d', '#8fd14f', '#ff8fc8'];
 
 function drawLights() {
   if (!isWinter()) return;
   const cx = EVERGREEN.c * TILE + 8;
-  const top = EVERGREEN.r * TILE - 8;
+  const top = PINE_TOP;
   LIGHT_SPOTS.forEach(([dx, dy], i) => {
     const color = LIGHT_COLORS[(i + (state.tick >> 5)) % LIGHT_COLORS.length];
     px(ctx, cx + dx, top + dy, 1, 1, color);
