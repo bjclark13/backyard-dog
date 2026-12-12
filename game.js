@@ -79,6 +79,7 @@ const POINTS = {
   ateBurger: -300,
   scaredOffUnseenFriend: -150,
   robbed: -1000,
+  robbedGifts: -2000,
   poopOnFriend: -100,
   friendTripped: -50,
   poopOnPlants: -25,
@@ -86,6 +87,7 @@ const POINTS = {
 
 const BARK_METER = { perBark: 12, atNothing: 6, atFriend: 12, drain: 0.1, warn: 70 };
 const CLOCK = { minutesPerTick: 0.06, lateNightVisitsFaster: 2 };
+const SANTA = { nightChance: 0.7, giftTicks: 6000 };
 const realMinutes = () => new Date().getHours() * 60 + new Date().getMinutes();
 const HEARING_TICKS = 180;
 const FAST_SCARE_TICKS = 600;
@@ -555,6 +557,8 @@ function reset() {
     cat: null,
     nextBurglar: 1200,
     nextFriend: 480,
+    santaDay: -1,
+    santaComing: false,
   };
 }
 
@@ -1547,8 +1551,10 @@ function updateBurglar() {
     b.frozen--;
   } else if (followPath(b, SPEED.burglar * pace)) {
     if (!b.fleeing) {
-      award(POINTS.robbed, 'ROBBED', b.x + 12, b.y - 10);
-      banner('BURGLAR GOT IN!');
+      const gifts = state.packages.some(g => g.gift);
+      state.packages = state.packages.filter(g => !g.gift);
+      award(gifts ? POINTS.robbedGifts : POINTS.robbed, gifts ? 'STOLE THE GIFTS' : 'ROBBED', b.x + 12, b.y - 10);
+      banner(gifts ? 'THE BURGLAR STOLE THE GIFTS!' : 'BURGLAR GOT IN!');
       SFX.bad();
     }
     state.burglar = null;
@@ -1600,8 +1606,14 @@ function spawnFriend() {
     const sideClear = FRIENDS[k].exit !== SIDE_SPOT || (!sideBusy() && !state.burglar);
     return h >= open && h < close && gateClear && sideClear && !state.people.some(p => p.kind === k);
   });
+  if (kinds.includes('santa') && state.santaDay !== state.day) {
+    state.santaDay = state.day;
+    state.santaComing = Math.random() < SANTA.nightChance;
+  }
+  if (kinds.includes('santa') && !state.santaComing) kinds.splice(kinds.indexOf('santa'), 1);
   if (!kinds.length) return;
   const kind = kinds[Math.floor(Math.random() * kinds.length)];
+  if (kind === 'santa') state.santaComing = false;
   const path = FRIENDS[kind].path();
   const cue = path[0] === NEIGHBOR_DOOR || path[0] === DOOR_SPOT ? 'creak' : randomGateCue();
   state.people.push({
@@ -1614,7 +1626,7 @@ function spawnFriend() {
 function dropPackage(p) {
   if (!p.hasBox) return;
   p.hasBox = false;
-  state.packages.push({ x: p.x + 6, y: p.y + 26, t: 900, gift: p.kind === 'santa' });
+  state.packages.push({ x: p.x + 6, y: p.y + 26, ...(p.kind === 'santa' ? { t: SANTA.giftTicks, gift: true } : { t: 900 }) });
 }
 
 function hunt(p, b) {
