@@ -232,7 +232,7 @@ Finally, a step is only taken if the feet would land on a walkable tile (`person
 | lives | the two small trees | under the left fence |
 | fleeing speed | 2.2 | 2.6 (your chase is 2.8) |
 | how often | every 8–15s | every 40–70s |
-| caught / ate | +50 / −5 | +100 / −10 |
+| caught / ate | +75 / −5 | +150 / −10 |
 
 **The skunk** has its own small brain (`updateSkunk()`), because it doesn't eat or flee. It comes in from a fence edge at night, wanders slowly, and leaves at dawn or after 40 seconds. Barking within 80px or walking into it sets `dog.stink`, which costs −25 every 2 seconds for 2 minutes (−1500 in all) and puffs green particles. Bark from farther away (80–160px, `STINK.shooRadius`) and it just leaves, no spray. If a burglar is within 96px of it (`STINK.sprayRadius`), a bark from any distance past 80px makes it spray *him* (`skunkBurglar()`): he runs off and you get +300. A napping dog doesn't bother it. Spraying the stink as a timer instead of one big hit is a **damage-over-time** effect: the same −1500 feels different spread out, and it keeps reminding you.
 
@@ -319,8 +319,8 @@ All the values are in `POINTS` at the top of `game.js`:
 | Burglar trips in 2 holes and gives up | +100 |
 | Skunk sprays a burglar (bark from far away) | +300 |
 | Scare the cat back inside | +75 |
-| Catch a rabbit | +100 |
-| Catch a squirrel | +50 |
+| Catch a rabbit | +150 |
+| Catch a squirrel | +75 |
 | Pee with the bladder meter half full or more | +20 |
 | Eat dinner from the food bowl | +50 |
 | Drink from the water bowl | +15 |

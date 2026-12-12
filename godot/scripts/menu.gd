@@ -15,7 +15,7 @@ const SCORING := [
 	["He steps in your poop", "+150"], ["He trips in 2 holes", "+100"], ["Far bark: skunk sprays him", "+300"],
 	["Beat him while stinky", "+250 extra"], ["Bark off a hidden burglar", "+400"],
 	["Pets from a friend", "+50"], ["Pets from Santa", "+1000"], ["Cat goes back inside", "+75"],
-	["Catch a rabbit", "+100"], ["Catch a squirrel", "+50"], ["Save a plant from a squirrel", "+25"],
+	["Catch a rabbit", "+150"], ["Catch a squirrel", "+75"], ["Save a plant from a squirrel", "+25"],
 	["Eat your dinner", "+50"], ["Drink water", "+15"], ["Pee when you need to", "+20"],
 	["Nap", "+1 a second"], ["Stay quiet", "+5 to +25"], ["Tidy yard all day", "+500"],
 	["Fall harvest, per plant", "+5"], ["Dig, poop, pee: sunflower", "+250"], ["", ""],

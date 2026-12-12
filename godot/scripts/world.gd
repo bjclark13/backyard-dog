@@ -830,6 +830,8 @@ func update_critter(s: Dictionary) -> void:
 		if d.awake() and d.box().intersects(Rect2(s.pos - Vector2(7, 5), Vector2(14, 11))):
 			s.gone = true
 			award(kind.caught, kind.label, s.pos - Vector2(0, 18))
+			show_banner("GOT THE %s!" % kind.label, 90)
+			confetti(s.pos)
 			sound.emit("great")
 			rumble.emit(d.index, 0.4, 0.4, 0.15)
 			return
@@ -1421,6 +1423,12 @@ func update() -> void:
 		show_banner("YOU WIN! LEGENDARY GOOD DOG!", 300)
 		fireworks()
 		sound.emit("win")
+
+
+func confetti(at: Vector2) -> void:
+	for i in 28:
+		var v := Vector2.from_angle(i / 28.0 * TAU) * randf_range(1.0, 2.5) - Vector2(0, 1.5)
+		particles.append({ pos = at, v = v, t = 45, color = Config.RAINBOW[i % Config.RAINBOW.size()], fall = 0.15 })
 
 
 func fireworks() -> void:

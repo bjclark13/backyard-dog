@@ -37,8 +37,8 @@ const SPEED = {
 };
 
 const POINTS = {
-  squirrel: 50,
-  rabbit: 100,
+  squirrel: 75,
+  rabbit: 150,
   catHome: 75,
   burglar: 500,
   batmanCatch: 250,
@@ -1611,6 +1611,8 @@ function updateSquirrels() {
     if (!s.gone && awake && overlap(dogBox(d), { x: s.x - 7, y: s.y - 5, w: 14, h: 11 })) {
       s.gone = true;
       award(kind.caught(), kind.label, s.x, s.y - 18);
+      banner(`GOT THE ${kind.label}!`, 90);
+      confetti(s.x, s.y);
       SFX.great();
     }
   }
@@ -2164,6 +2166,17 @@ function update() {
     fireworks();
     SFX.angel();
     setTimeout(SFX.great, 1000);
+  }
+}
+
+function confetti(x, y) {
+  for (let i = 0; i < 28; i++) {
+    const angle = (i / 28) * Math.PI * 2;
+    const speed = 1 + Math.random() * 1.5;
+    state.particles.push({
+      x, y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed - 1.5,
+      t: 45, color: RAINBOW[i % RAINBOW.length],
+    });
   }
 }
 

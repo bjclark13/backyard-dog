@@ -140,8 +140,8 @@ const FRIENDS := {
 const PET_AGAIN_TICKS := { kid = 300 }
 
 const CRITTERS := {
-	squirrel = { label = "SQUIRREL", eats = "PM", hours = [6, 20], munch = 90, max = 2, caught = 50, ate = -5, roam = 0.8, flee = 2.2, scared = 2.4, home = 1.8 },
-	rabbit = { label = "RABBIT", eats = "L", hours = [6, 21], munch = 120, max = 1, caught = 100, ate = -10, roam = 1.3, flee = 2.6, scared = 3.0, home = 2.6 },
+	squirrel = { label = "SQUIRREL", eats = "PM", hours = [6, 20], munch = 90, max = 2, caught = 75, ate = -5, roam = 0.8, flee = 2.2, scared = 2.4, home = 1.8 },
+	rabbit = { label = "RABBIT", eats = "L", hours = [6, 21], munch = 120, max = 1, caught = 150, ate = -10, roam = 1.3, flee = 2.6, scared = 3.0, home = 2.6 },
 }
 
 const RAINBOW := [Color("ff5a5a"), Color("ffa64d"), Color("ffe14d"), Color("8fd14f"), Color("4dc3ff"), Color("b07cff")]

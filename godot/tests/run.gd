@@ -12,6 +12,7 @@ func _init() -> void:
 	check_burglar()
 	check_skunk()
 	check_deck()
+	check_catches()
 	check_night_visitors()
 	check_two_dogs()
 	check_winter()
@@ -129,6 +130,16 @@ func check_deck() -> void:
 	d.press("poop")
 	run(w, 70)
 	expect(w.score == -25, "pooping on the deck costs 25 (%d)" % w.score)
+
+
+func check_catches() -> void:
+	for catch in [["squirrel", 75], ["rabbit", 150]]:
+		var w := new_world()
+		quiet(w)
+		w.spawn_critter(catch[0])
+		w.critters[0].pos = w.dogs[0].center()
+		run(w, 1)
+		expect(w.critters.is_empty() and w.score == catch[1] and not w.particles.is_empty(), "catching a %s pays %d with confetti" % catch)
 
 
 func check_night_visitors() -> void:
