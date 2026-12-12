@@ -79,6 +79,7 @@ const POINTS = {
   food: 50,
   worthIt: 1000,
   poopMine: 150,
+  stinkyBurglar: 250,
   guarded: 50,
   burglarBlocked: 100,
   ateBurger: -300,
@@ -892,11 +893,16 @@ const unseen = () => [...state.people, state.burglar].filter(p => p?.hidden > 0 
 const somethingHeard = () => unseen().length > 0;
 const cueSpot = p => ({ x: Math.min(W - 10, p.path[0].x + 12), y: Math.max(6, p.path[0].y + 16) });
 
+function stinkyBonus(x, y) {
+  if (state.dog.stink > 0) award(POINTS.stinkyBurglar, 'STINKY DOG', x, y);
+}
+
 function scareOffUnseen(p, spot) {
   const y = spot.y + 18;
   tally(p.kind ?? 'burglar', 'scared');
   if (p === state.burglar) {
     award(POINTS.scareOffBurglar + POINTS.fastScareBonus, 'BURGLAR', spot.x, y);
+    stinkyBonus(spot.x, y - 8);
     banner('IT WAS A BURGLAR!');
     SFX.great();
     state.burglar = null;
@@ -972,6 +978,7 @@ function bark() {
       const elapsed = state.tick - b.shownAt;
       const bonus = Math.round(POINTS.fastScareBonus * Math.max(0, 1 - elapsed / FAST_SCARE_TICKS));
       award(POINTS.scareOffBurglar + bonus, bonus > 150 ? 'FAST SCARE' : 'RAN OFF', b.x + 12, b.y - 10);
+      stinkyBonus(b.x + 12, b.y - 18);
       banner(`BURGLAR RAN OFF IN ${(elapsed / 60).toFixed(1)}s!`);
     } else if (b.frozen <= 0) {
       b.frozen = 90;
@@ -1748,6 +1755,7 @@ function updateBurglar() {
 
   if (steppedInPoop(b)) {
     award(POINTS.poopMine, 'STEPPED IN IT', b.x + 12, b.y - 10);
+    stinkyBonus(b.x + 12, b.y - 18);
     banner('BURGLAR STEPPED IN POOP!');
     SFX.great();
     b.frozen = 0;

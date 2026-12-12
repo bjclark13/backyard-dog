@@ -315,6 +315,7 @@ All the values are in `POINTS` at the top of `game.js`:
 | Bark away an unseen burglar / friend | +400 / −150 |
 | Scare a burglar off (3 barks) | +100, plus up to +300 for speed |
 | Burglar steps in poop | +150 |
+| Run off a burglar while stinky (bark or poop, `stinkyBonus()`) | +250 extra |
 | Burglar trips in 2 holes and gives up | +100 |
 | Scare the cat back inside | +75 |
 | Catch a rabbit | +100 |
