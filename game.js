@@ -2410,6 +2410,7 @@ function drawBackground() {
     if (ch !== 'T') return;
     const x = c * TILE + 8;
     const y = r * TILE + 2;
+    if (c === EVERGREEN.c && r === EVERGREEN.r) return pine(bctx, x, y - 10);
     if (isWinter()) return bareBranches(bctx, x, y + 2, 7);
     blob(bctx, x, y, 9, mid);
     blob(bctx, x - 2, y - 2, 5, light);
@@ -2428,6 +2429,33 @@ const CANOPY_LOOK = {
   FALL: ['#8a3418', '#b8541e', '#d8802a', '#f0c040'],
   WINTER: ['#5a3a1e', '#5a3a1e', '#7a5030', '#ffffff'],
 };
+
+const EVERGREEN = { c: COLS - 1, r: 1 };
+const PINE_TIERS = [[0, 5, 3], [4, 6, 5], [8, 7, 7]];
+
+function pine(g, cx, top) {
+  for (const [dy, h, half] of PINE_TIERS) {
+    for (let i = 0; i < h; i++) {
+      const w = Math.max(1, Math.round((half * (i + 1)) / h));
+      px(g, cx - w, top + dy + i, w * 2, 1, i === h - 1 ? '#163d1c' : '#1f5a28');
+      if (isWinter() && i === 0) px(g, cx - w, top + dy, w * 2, 1, '#ffffff');
+    }
+    if (isWinter()) px(g, cx - half, top + dy + h - 2, 2, 1, '#ffffff');
+  }
+}
+
+const LIGHT_SPOTS = [[0, 2], [-2, 5], [2, 6], [-2, 9], [1, 10], [3, 11], [-5, 13], [-1, 13], [5, 14], [2, 14]];
+const LIGHT_COLORS = ['#ff4a4a', '#4dc3ff', '#ffe14d', '#8fd14f', '#ff8fc8'];
+
+function drawLights() {
+  if (!isWinter()) return;
+  const cx = EVERGREEN.c * TILE + 8;
+  const top = EVERGREEN.r * TILE - 8;
+  LIGHT_SPOTS.forEach(([dx, dy], i) => {
+    const color = LIGHT_COLORS[(i + (state.tick >> 5)) % LIGHT_COLORS.length];
+    px(ctx, cx + dx, top + dy, 1, 1, color);
+  });
+}
 
 function bareBranches(g, x, y, size) {
   for (const [dx, dy] of [[-1, -1], [1, -1], [-1, -0.4], [1, -0.5], [0, -1]]) {
@@ -2760,6 +2788,7 @@ function draw() {
   drawBigTreeCanopy();
   drawWeather();
   drawNight();
+  drawLights();
   state.hearts.forEach(h => sprite(SPR.heart.R, h.x, h.y));
   unseen().forEach(drawCue);
   state.floats.forEach(drawFloat);
