@@ -50,7 +50,7 @@ const POINTS = {
   trampleLilac: -100,
   plantGrew: 250,
   ruinSeedling: -50,
-  ruinPlant: -150,
+  ruinPlant: -250,
   digGrass: -15,
   digGarden: -25,
   digAgain: -5,
