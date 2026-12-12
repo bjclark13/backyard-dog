@@ -84,7 +84,7 @@ const POINTS = {
   worthIt: 1000,
   poopMine: 150,
   stinkyBurglar: 250,
-  skunkedBurglar: 300,
+  skunkedBurglar: 1000,
   guarded: 50,
   burglarBlocked: 100,
   ateBurger: -300,

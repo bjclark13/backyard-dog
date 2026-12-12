@@ -12,7 +12,7 @@ const CONTROLS := [
 const SCORING := [
 	["GOOD DOG", ""],
 	["Catch a burglar", "+500"], ["Scare him off (3 barks)", "+100 to +400"], ["Block him till he gives up", "+50"],
-	["He steps in your poop", "+150"], ["He trips in 2 holes", "+100"], ["Far bark: skunk sprays him", "+300"],
+	["He steps in your poop", "+150"], ["He trips in 2 holes", "+100"], ["Far bark: skunk sprays him", "+1000"],
 	["Beat him while stinky", "+250 extra"], ["Bark off a hidden burglar", "+400"],
 	["Pets from a friend", "+50"], ["Pets from Santa", "+1000"], ["Cat goes back inside", "+75"],
 	["Catch a rabbit", "+150"], ["Catch a squirrel", "+75"], ["Save a plant from a squirrel", "+25"],

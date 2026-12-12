@@ -115,7 +115,7 @@ func check_skunk() -> void:
 		w.dogs[0].press("bark")
 		run(w, 1)
 		if far:
-			expect(w.burglar.fleeing and w.burglar.stinky and w.dogs[0].stink == 0 and w.score >= 250, "a far bark makes the skunk spray the burglar (%d)" % w.score)
+			expect(w.burglar.fleeing and w.burglar.stinky and w.dogs[0].stink == 0 and w.score == Config.POINTS.skunked_burglar + Config.POINTS.night_bark, "a far bark makes the skunk spray the burglar (%d)" % w.score)
 		else:
 			expect(w.dogs[0].stink > 0 and not w.burglar.stinky, "a close bark gets the dog skunked instead")
 

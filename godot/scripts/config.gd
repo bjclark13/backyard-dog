@@ -25,7 +25,7 @@ const POINTS := {
 	pets = 50, pets_from_burglar = -100, scare_off_burglar = 100, fast_scare_bonus = 300,
 	cat_got_away = -150, stinky = -25, stinky_pets = -50, thirsty = -2, muddy_deck = -10, harvest = 5,
 	holding_it = -2, saved_plant = 25, drink = 15, pee_relief = 20, dead_grass = -20, pee_on_plants = -25,
-	pee_on_deck = -25, poop_on_deck = -25, mud = -5, food = 50, worth_it = 1000, poop_mine = 150, stinky_burglar = 250, skunked_burglar = 300,
+	pee_on_deck = -25, poop_on_deck = -25, mud = -5, food = 50, worth_it = 1000, poop_mine = 150, stinky_burglar = 250, skunked_burglar = 1000,
 	guarded = 50, burglar_blocked = 100, ate_burger = -300, scared_off_unseen_friend = -150,
 	robbed = -1000, robbed_gifts = -2000, robbed_package = -1500, poop_on_friend = -100,
 	poop_on_family = -500, friend_tripped = -50, poop_on_plants = -25,
