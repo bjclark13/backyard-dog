@@ -10,6 +10,8 @@ func _init() -> void:
 	check_walk()
 	check_planting()
 	check_burglar()
+	check_skunk()
+	check_deck()
 	check_night_visitors()
 	check_two_dogs()
 	check_winter()
@@ -95,6 +97,38 @@ func check_burglar() -> void:
 		w.dogs[0].press("bark")
 		run(w, 21)
 	expect(w.burglar == null or w.burglar.fleeing, "three barks scare him off")
+
+
+func check_skunk() -> void:
+	for far in [true, false]:
+		var w := new_world()
+		quiet(w)
+		w.minutes = 22 * 60
+		w.spawn_burglar()
+		w.burglar.hidden = 1
+		run(w, 2)
+		w.spawn_skunk()
+		w.skunk.pos = w.dogs[0].center() + Vector2(120 if far else 40, 0)
+		w.burglar.pos = w.skunk.pos + Vector2(30, -16)
+		w.score = 0
+		w.dogs[0].press("bark")
+		run(w, 1)
+		if far:
+			expect(w.burglar.fleeing and w.burglar.stinky and w.dogs[0].stink == 0 and w.score >= 250, "a far bark makes the skunk spray the burglar (%d)" % w.score)
+		else:
+			expect(w.dogs[0].stink > 0 and not w.burglar.stinky, "a close bark gets the dog skunked instead")
+
+
+func check_deck() -> void:
+	var w := new_world()
+	quiet(w)
+	var d := w.dogs[0]
+	d.pos = Vector2(250, 138)
+	d.bowels = 60
+	expect(w.tile_at(d.feet()) == "K", "the dog is on the deck")
+	d.press("poop")
+	run(w, 70)
+	expect(w.score == -25, "pooping on the deck costs 25 (%d)" % w.score)
 
 
 func check_night_visitors() -> void:

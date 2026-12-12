@@ -78,11 +78,13 @@ const POINTS = {
   deadGrass: -20,
   peeOnPlants: -25,
   peeOnDeck: -25,
+  poopOnDeck: -25,
   mud: -5,
   food: 50,
   worthIt: 1000,
   poopMine: 150,
   stinkyBurglar: 250,
+  skunkedBurglar: 300,
   guarded: 50,
   burglarBlocked: 100,
   ateBurger: -300,
@@ -101,7 +103,7 @@ const CLOCK = { minutesPerTick: 0.1, lateNightVisitsFaster: 2, dawn: 5 };
 const RACHEL = { chance: 0.3, walkTicks: 480 };
 const SANTA = { giftTicks: 6000 };
 const SEASONS = ['SPRING', 'SUMMER', 'FALL', 'WINTER'];
-const SEASON_BANNERS = { SPRING: 'SPRING! APRIL SHOWERS', SUMMER: 'SUMMER! HOT DOG', FALL: 'FALL COLORS', WINTER: 'WINTER!' };
+const SEASON_BANNERS = { SPRING: 'SPRING! APRIL SHOWERS', SUMMER: 'SUMMER! HOT DOG', FALL: 'FALL! LEAVES EVERYWHERE', WINTER: 'WINTER!' };
 const SEASON_COLORS = { SPRING: '#8fd14f', SUMMER: '#ffe14d', FALL: '#e0902a', WINTER: '#bfe9ff' };
 const WEATHER = {
   rainStart: 0.3, rainStop: 0.4, summerGrowth: 2, summerRefill: 2, thirstTicks: 2400,
@@ -152,7 +154,7 @@ const EAT_TICKS = 60;
 const MEALS = [7, 18];
 const COOKOUTS = [[12, 14], [17, 19]];
 const SQUIRREL_MUNCH_TICKS = 90;
-const STINK = { ticks: 7200, every: 120, spookRadius: 80, shooRadius: 160, touchRadius: 30, stays: 2400 };
+const STINK = { ticks: 7200, every: 120, spookRadius: 80, shooRadius: 160, touchRadius: 30, sprayRadius: 96, stays: 2400 };
 const HOLDING_EVERY = 120;
 const CAT = { spookRadius: 80, touchRadius: 34, scaredTicks: 120 };
 const QUIET = { ticks: 600, maxStreak: 5 };
@@ -472,7 +474,7 @@ const randomGateCue = () => GATE_CUES[Math.floor(Math.random() * GATE_CUES.lengt
 
 const FRIENDS = {
   delivery: {
-    label: 'DELIVERY',
+    label: 'DELIVERY DRIVER',
     hours: [8, 21],
     exit: GATE_SPOT,
     speed: SPEED.delivery,
@@ -943,7 +945,8 @@ function scareOffUnseen(p, spot) {
   }
   const { label } = FRIENDS[p.kind];
   award(POINTS.scaredOffUnseenFriend, label, spot.x, y);
-  banner(`OOPS, IT WAS THE ${label}`);
+  const named = ['kid', 'rachel', 'santa', 'batman'].includes(p.kind);
+  banner(`OOPS, IT WAS ${named ? '' : 'THE '}${label}`);
   SFX.bad();
   if (p.kind === 'rachel') badDog('SCARED RACHEL', spot.x, y - 8, true);
   state.people = state.people.filter(other => other !== p);
@@ -1003,6 +1006,21 @@ function bark() {
     else say('...', spot.x, spot.y + 18);
   }
 
+  const k = state.skunk;
+  const skunkDist = k && !k.leaving ? dist(cx, cy, k.x, k.y) : Infinity;
+  if (skunkDist < STINK.spookRadius) {
+    hadTarget = true;
+    spookSkunk(k);
+  } else if (k && !k.leaving && skunkTarget(k)) {
+    hadTarget = true;
+    skunkBurglar(k, state.burglar);
+  } else if (skunkDist < STINK.shooRadius) {
+    hadTarget = true;
+    tally('skunk', 'scared');
+    k.leaving = true;
+    say('shoo', k.x, k.y - 16);
+  }
+
   const b = state.burglar;
   if (b && !b.hidden && !b.fleeing && dist(cx, cy, b.x + 12, b.y + 16) < 80) {
     hadTarget = true;
@@ -1013,7 +1031,7 @@ function bark() {
       const bonus = Math.round(POINTS.fastScareBonus * Math.max(0, 1 - elapsed / FAST_SCARE_TICKS));
       award(POINTS.scareOffBurglar + bonus, bonus > 150 ? 'FAST SCARE' : 'RAN OFF', b.x + 12, b.y - 10);
       stinkyBonus(b.x + 12, b.y - 18);
-      banner(`BURGLAR RAN OFF IN ${(elapsed / 60).toFixed(1)}s!`);
+      banner(`BURGLAR RAN OFF IN ${(elapsed / 60).toFixed(1)} SECONDS!`);
     } else if (b.frozen <= 0) {
       b.frozen = 90;
       award(POINTS.scareBurglar, 'SCARED', b.x + 12, b.y - 10);
@@ -1027,18 +1045,6 @@ function bark() {
       s.tallied = true;
       s.scared = 60;
     }
-  }
-
-  const k = state.skunk;
-  const skunkDist = k && !k.leaving ? dist(cx, cy, k.x, k.y) : Infinity;
-  if (skunkDist < STINK.spookRadius) {
-    hadTarget = true;
-    spookSkunk(k);
-  } else if (skunkDist < STINK.shooRadius) {
-    hadTarget = true;
-    tally('skunk', 'scared');
-    k.leaving = true;
-    say('shoo', k.x, k.y - 16);
   }
 
   if (state.cat && dist(cx, cy, state.cat.x, state.cat.y) < CAT.spookRadius) {
@@ -1110,7 +1116,7 @@ function askForPets() {
   if (friend) {
     const again = PET_AGAIN_TICKS[friend.kind];
     const ready = friend.pettedAt === undefined || (again && state.tick - friend.pettedAt >= again);
-    if (!ready) return say(again ? 'in a bit' : 'already petted', cx, d.y - 10);
+    if (!ready) return say(again ? 'again in a bit' : 'already petted', cx, d.y - 10);
     friend.pettedAt = state.tick;
     const [points, label] = PETS_FROM[friend.kind] ?? [POINTS.pets, 'PETS'];
     award(points, label, friend.x + 12, friend.y - 10);
@@ -1232,6 +1238,10 @@ function poop() {
     return SFX.bad();
   }
   state.poops.push({ x: d.x + (d.dir > 0 ? 4 : 22), y, t: POOP.lastsTicks });
+  if (t === 'K') {
+    award(POINTS.poopOnDeck, 'POOPED ON DECK', x, d.y - 10);
+    return SFX.bad();
+  }
   say('plop', x, d.y - 10);
 }
 
@@ -1322,7 +1332,7 @@ function checkBurger(d) {
       return;
     }
     award(POINTS.ateBurger, 'ATE THE BURGER', BURGER.x, BURGER.y - 16);
-    banner('BAD DOG! THAT WAS DINNER', 180);
+    banner('BAD DOG! THAT WAS FOR DINNER', 180);
     SFX.wipeout();
   } else if (reach < 48 && state.tick % 60 === 0) {
     say('sniff sniff', d.x + 16, d.y - 10);
@@ -1622,7 +1632,36 @@ function spookSkunk(k) {
   say('PEE-YEW!', d.x + 16, d.y - 14, '#9be37a');
   banner('SKUNKED!');
   SFX.bad();
+  sprayCloud(k);
+}
+
+function sprayCloud(k) {
   for (let i = 0; i < 24; i++) state.particles.push({ x: k.x, y: k.y - 4, vx: (Math.random() - 0.5) * 3, vy: -Math.random() * 2, t: 40, color: '#9be37a', floats: true });
+}
+
+function skunkTarget(k) {
+  const b = state.burglar;
+  return b && !b.hidden && !b.fleeing && dist(k.x, k.y, b.x + 12, b.y + 16) < STINK.sprayRadius;
+}
+
+function skunkBurglar(k, b) {
+  tally('skunk', 'scared');
+  k.leaving = true;
+  k.dir = b.x + 12 > k.x ? 1 : -1;
+  b.frozen = 0;
+  b.stinky = true;
+  scareOff(b, b.from);
+  award(POINTS.skunkedBurglar, 'SKUNKED', b.x + 12, b.y - 10);
+  banner('THE SKUNK GOT THE BURGLAR!');
+  SFX.great();
+  sprayCloud(k);
+  sprayCloud({ x: b.x + 12, y: b.y + 16 });
+}
+
+function stinkPuff(x, y) {
+  if (state.tick % 6 === 0) {
+    state.particles.push({ x: x + Math.random() * 20, y, vx: (Math.random() - 0.5) * 0.4, vy: -0.4, t: 30, color: '#9be37a', floats: true });
+  }
 }
 
 function updateSkunk() {
@@ -1645,9 +1684,7 @@ function updateStink(d) {
   if (d.stink <= 0) return;
   d.stink--;
   if (d.stink % STINK.every === 0) award(POINTS.stinky, 'STINKY', d.x + 16, d.y - 10);
-  if (state.tick % 6 === 0) {
-    state.particles.push({ x: d.x + 6 + Math.random() * 20, y: d.y + 4, vx: (Math.random() - 0.5) * 0.4, vy: -0.4, t: 30, color: '#9be37a', floats: true });
-  }
+  stinkPuff(d.x + 6, d.y + 4);
 }
 
 const CAT_ESCAPES = [{ x: GATE_X, y: 10 }, { x: YARD_X + 4, y: 4 * TILE + 8 }, { x: W - 6, y: 3 * TILE + 8 }];
@@ -1739,7 +1776,7 @@ function guardCheck(b, d) {
   b.stalled = guarded && near ? (b.stalled ?? 0) + 1 : 0;
   if (b.stalled < GUARD.patience) return;
   award(POINTS.guarded, 'GUARDED', b.x + 12, b.y - 10);
-  banner('BURGLAR GAVE UP!');
+  banner('THE BURGLAR GAVE UP!');
   SFX.good();
   scareOff(b, b.from);
 }
@@ -1766,6 +1803,7 @@ function updateBurglar() {
     b.choseEntry = true;
     chooseEntry(b, d);
   }
+  if (b.stinky) stinkPuff(b.x + 2, b.y + 4);
   if (b.slip > 0) b.slip--;
   b.avoidDog = d.mode !== 'nap' && !(b.slip > 0);
   if (!b.fleeing && b.avoidDog) guardCheck(b, d);
@@ -1791,7 +1829,7 @@ function updateBurglar() {
         banner('THE BURGLAR STOLE THE PACKAGE!');
       } else {
         award(POINTS.robbed, 'ROBBED', b.x + 12, b.y - 10);
-        banner('BURGLAR GOT IN!');
+        banner('THE BURGLAR GOT IN!');
       }
       SFX.bad();
     }
@@ -1813,8 +1851,8 @@ function updateBurglar() {
   if (tripped(b)) {
     b.frozen = 45;
     if (b.trips >= TRIPS_TO_GIVE_UP) {
-      award(POINTS.burglarBlocked, 'TRIPPED OUT', b.x + 12, b.y - 10);
-      banner('BURGLAR GAVE UP!');
+      award(POINTS.burglarBlocked, 'TRIPPED TWICE', b.x + 12, b.y - 10);
+      banner('THE BURGLAR GAVE UP!');
       SFX.great();
       scareOff(b, b.from);
     }
@@ -1823,7 +1861,7 @@ function updateBurglar() {
   if (steppedInPoop(b)) {
     award(POINTS.poopMine, 'STEPPED IN IT', b.x + 12, b.y - 10);
     stinkyBonus(b.x + 12, b.y - 18);
-    banner('BURGLAR STEPPED IN POOP!');
+    banner('THE BURGLAR STEPPED IN POOP!');
     SFX.great();
     b.frozen = 0;
     scareOff(b, b.from);
@@ -1934,7 +1972,7 @@ function updatePeople() {
     if (!p.touched && jumpedOn(d, p)) {
       p.touched = true;
       scareOff(p, p.from);
-      award(POINTS.jumpOnFriend, 'JUMPED ON', p.x + 12, p.y - 10);
+      award(POINTS.jumpOnFriend, 'JUMPED UP', p.x + 12, p.y - 10);
       SFX.bad();
     }
   }
@@ -2030,7 +2068,7 @@ function updateClock() {
     state.day++;
     if (state.tidyToday) {
       award(POINTS.tidyDay, 'TIDY YARD', state.dog.x + 16, state.dog.y - 10);
-      banner('TIDY YARD! A WHOLE DAY', 180);
+      banner('TIDY YARD ALL DAY!', 180);
       SFX.great();
     }
     state.tidyToday = true;
@@ -2117,7 +2155,7 @@ function update() {
   if (state.peek > 0) state.peek--;
   if (hasHalo() && !state.haloEarned) {
     state.haloEarned = true;
-    banner('ANGEL DOGGIE! 2X SPEED 2X POINTS', 240);
+    banner('ANGEL DOGGIE! 2X SPEED, 2X POINTS', 240);
     SFX.angel();
   }
   if (isLegend() && !state.legendEarned) {

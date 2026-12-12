@@ -28,6 +28,7 @@ var anchor_tick := 0
 var trips := 0
 var tripped_at := -1
 var slowed := 0
+var stinky := false
 var stalled := 0
 var chose_entry := false
 

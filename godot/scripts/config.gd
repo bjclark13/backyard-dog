@@ -25,7 +25,7 @@ const POINTS := {
 	pets = 50, pets_from_burglar = -100, scare_off_burglar = 100, fast_scare_bonus = 300,
 	cat_got_away = -150, stinky = -25, stinky_pets = -50, thirsty = -2, muddy_deck = -10, harvest = 5,
 	holding_it = -2, saved_plant = 25, drink = 15, pee_relief = 20, dead_grass = -20, pee_on_plants = -25,
-	pee_on_deck = -25, mud = -5, food = 50, worth_it = 1000, poop_mine = 150, stinky_burglar = 250,
+	pee_on_deck = -25, poop_on_deck = -25, mud = -5, food = 50, worth_it = 1000, poop_mine = 150, stinky_burglar = 250, skunked_burglar = 300,
 	guarded = 50, burglar_blocked = 100, ate_burger = -300, scared_off_unseen_friend = -150,
 	robbed = -1000, robbed_gifts = -2000, robbed_package = -1500, poop_on_friend = -100,
 	poop_on_family = -500, friend_tripped = -50, poop_on_plants = -25,
@@ -40,7 +40,7 @@ const GIFT_TICKS := 6000
 const PACKAGE_TICKS := 3000
 
 const SEASONS := ["SPRING", "SUMMER", "FALL", "WINTER"]
-const SEASON_BANNERS := { SPRING = "SPRING! APRIL SHOWERS", SUMMER = "SUMMER! HOT DOG", FALL = "FALL COLORS", WINTER = "WINTER!" }
+const SEASON_BANNERS := { SPRING = "SPRING! APRIL SHOWERS", SUMMER = "SUMMER! HOT DOG", FALL = "FALL! LEAVES EVERYWHERE", WINTER = "WINTER!" }
 const WEATHER := {
 	rain_start = 0.3, rain_stop = 0.4, summer_growth = 2, summer_refill = 2, thirst_ticks = 2400,
 	fall_squirrels = 2, snow_pace = 0.8, winter_skunks = 0.5, winter_deliveries = 3, track_ticks = 2400,
@@ -70,7 +70,7 @@ const BOWL_REFILL_TICKS := 1800
 const WORTH_IT_CHANCE := 0.2
 const MEALS := [7, 18]
 const COOKOUTS := [[12, 14], [17, 19]]
-const STINK := { ticks = 7200, every = 120, spook_radius = 80.0, shoo_radius = 160.0, touch_radius = 30.0, stays = 2400 }
+const STINK := { ticks = 7200, every = 120, spook_radius = 80.0, shoo_radius = 160.0, touch_radius = 30.0, spray_radius = 96.0, stays = 2400 }
 const HOLDING_EVERY := 120
 const CAT := { spook_radius = 80.0, touch_radius = 34.0, scared_ticks = 120 }
 const QUIET := { ticks = 600, max_streak = 5 }
@@ -129,7 +129,7 @@ const DOGS := [
 ]
 
 const FRIENDS := {
-	delivery = { label = "DELIVERY", hours = [8, 21], exit = GATE_SPOT, speed = 0.7 },
+	delivery = { label = "DELIVERY DRIVER", hours = [8, 21], exit = GATE_SPOT, speed = 0.7 },
 	visitor = { label = "GUEST", hours = [9, 23], exit = GATE_SPOT, speed = 0.5 },
 	kid = { label = "SOPHIE", hours = [8, 20], exit = DOOR_SPOT, speed = 0.6 },
 	neighbor = { label = "NEIGHBOR", hours = [7, 22], exit = NEIGHBOR_DOOR, speed = 0.4 },

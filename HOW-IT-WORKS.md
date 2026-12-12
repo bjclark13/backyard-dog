@@ -137,7 +137,7 @@ Modes also decide what touching means. Running into a friend while in `walk` mod
 
 ## 8. Time passing
 
-`state.minutes` goes up by `CLOCK.minutesPerTick` (0.06) every tick. That's 3.6 game minutes per real second, so a full day takes about 6⅔ real minutes. The game starts at your real time of day (`realMinutes()`), so playing at night starts you at night. Spawn timers count real ticks, not game minutes, so a faster clock means shorter nights and more meals and cookouts, but not more burglars per real minute. Lots of rules read the clock through `hour()`:
+`state.minutes` goes up by `CLOCK.minutesPerTick` (0.1) every tick. That's 6 game minutes per real second, so a full day takes 4 real minutes. The game starts at your real time of day (`realMinutes()`), so playing at night starts you at night. Spawn timers count real ticks, not game minutes, so a faster clock means shorter nights and more meals and cookouts, but not more burglars per real minute. Lots of rules read the clock through `hour()`:
 
 | Time | What changes |
 |---|---|
@@ -146,7 +146,7 @@ Modes also decide what touching means. Running into a friend while in `walk` mod
 | 7am, 6pm | the food bowl fills (`MEALS`) |
 | 12–2pm, 5–7pm | a burger sits on the grill (`COOKOUTS`) |
 | midnight | the day counter goes up, and if `tidyToday` is still true, you get the tidy-yard bonus |
-| `FRIENDS[kind].hours` | delivery 8am–9pm, visitors 9am–11pm, neighbor 7am–10pm, Santa and Batman midnight–6am, when visits come twice as often (`CLOCK.lateNightVisitsFaster`). Guests overlap with night so a noise after dark is still a gamble |
+| `FRIENDS[kind].hours` | delivery 8am–9pm, visitors 9am–11pm, neighbor 7am–10pm, Santa and Batman 9pm–6am. After midnight visits come twice as often (`CLOCK.lateNightVisitsFaster`). Guests overlap with night so a noise after dark is still a gamble |
 | dusk/dawn | `darkness()` fades a navy layer over the yard, and the neighbor's windows glow |
 
 The night layer is one semi-transparent rectangle drawn over everything in the yard. It's the cheapest lighting trick there is.
@@ -234,7 +234,7 @@ Finally, a step is only taken if the feet would land on a walkable tile (`person
 | how often | every 8–15s | every 40–70s |
 | caught / ate | +50 / −5 | +100 / −10 |
 
-**The skunk** has its own small brain (`updateSkunk()`), because it doesn't eat or flee. It comes in from a fence edge at night, wanders slowly, and leaves at dawn or after 40 seconds. Barking within 80px or walking into it sets `dog.stink`, which costs −25 every 2 seconds for 2 minutes (−1500 in all) and puffs green particles. Bark from farther away (80–160px, `STINK.shooRadius`) and it just leaves, no spray. A napping dog doesn't bother it. Spraying the stink as a timer instead of one big hit is a **damage-over-time** effect: the same −1500 feels different spread out, and it keeps reminding you.
+**The skunk** has its own small brain (`updateSkunk()`), because it doesn't eat or flee. It comes in from a fence edge at night, wanders slowly, and leaves at dawn or after 40 seconds. Barking within 80px or walking into it sets `dog.stink`, which costs −25 every 2 seconds for 2 minutes (−1500 in all) and puffs green particles. Bark from farther away (80–160px, `STINK.shooRadius`) and it just leaves, no spray. If a burglar is within 96px of it (`STINK.sprayRadius`), a bark from any distance past 80px makes it spray *him* (`skunkBurglar()`): he runs off and you get +300. A napping dog doesn't bother it. Spraying the stink as a timer instead of one big hit is a **damage-over-time** effect: the same −1500 feels different spread out, and it keeps reminding you.
 
 **The cat** is the reverse of a burglar: it comes *out* of our back door and sneaks toward a way out (the gate, the left fence, or the open right edge, `CAT_ESCAPES`). Bark within 80px or bump it and it hisses and runs back to the door (+75). If it reaches its escape first, it's gone (−150). It moves slowly, so about 8 seconds pass between "meow" and gone.
 
@@ -302,7 +302,7 @@ a.x < b.x + b.w && a.x + a.w > b.x &&   // overlap horizontally
 a.y < b.y + b.h && a.y + a.h > b.y      // and vertically
 ```
 
-The same check means opposite things depending on who you touch: +500 for a burglar, −100 for a friend.
+The same check means opposite things depending on who you touch: +500 for a burglar, −250 for a friend.
 
 ## 12. Scoring
 
@@ -317,6 +317,7 @@ All the values are in `POINTS` at the top of `game.js`:
 | Burglar steps in poop | +150 |
 | Run off a burglar while stinky (bark or poop, `stinkyBonus()`) | +250 extra |
 | Burglar trips in 2 holes and gives up | +100 |
+| Skunk sprays a burglar (bark from far away) | +300 |
 | Scare the cat back inside | +75 |
 | Catch a rabbit | +100 |
 | Catch a squirrel | +50 |
@@ -344,7 +345,7 @@ All the values are in `POINTS` at the top of `game.js`:
 | Step on, dig, pee or poop on your seedling / sunflower | −50 / −250, and it's gone |
 | Wear grass down to mud (6 wear: 1 per walk, 2 per run, 3 per pee) | −5 |
 | Pee kills worn grass (a pee spot or a worn path) | −20 |
-| Pee or poop on plants, or pee on the deck | −25 |
+| Pee or poop on plants or the deck | −25 |
 | A friend steps in poop / trips in a hole (2 trips: they go home) | −100 / −50 |
 | Dig a hole / dig up a plant (gone for good) | −15 / −25 |
 | Bark at nothing 4+ times in 5s | −10 |

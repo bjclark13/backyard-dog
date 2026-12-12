@@ -11,24 +11,28 @@ const CONTROLS := [
 ]
 const SCORING := [
 	["GOOD DOG", ""],
-	["Catch a burglar", "+500"], ["Guard until he gives up", "+50"], ["Scare him off (3 barks)", "+100 to +400"],
-	["2 barks at a gate noise", "+400 or -150"], ["He steps in your poop", "+150"], ["He trips in 2 holes", "+100"],
-	["...while you're stinky", "+250 extra"], ["Scare the cat back inside", "+75"], ["Catch a rabbit", "+100"],
-	["Catch a squirrel", "+50"], ["Save a plant", "+25"], ["Pets from a friend", "+50"], ["Pets from Santa", "+1000"],
-	["Dinner / drink / relief", "+50/15/20"], ["Nap", "+1 a second"], ["Quiet dog", "+5 to +25"],
-	["Tidy yard all day", "+500"], ["Fall harvest, per plant", "+5"], ["Dig, poop, pee: sunflower", "+250"], ["", ""],
+	["Catch a burglar", "+500"], ["Scare him off (3 barks)", "+100 to +400"], ["Block him till he gives up", "+50"],
+	["He steps in your poop", "+150"], ["He trips in 2 holes", "+100"], ["Far bark: skunk sprays him", "+300"],
+	["Beat him while stinky", "+250 extra"], ["Bark off a hidden burglar", "+400"],
+	["Pets from a friend", "+50"], ["Pets from Santa", "+1000"], ["Cat goes back inside", "+75"],
+	["Catch a rabbit", "+100"], ["Catch a squirrel", "+50"], ["Save a plant from a squirrel", "+25"],
+	["Eat your dinner", "+50"], ["Drink water", "+15"], ["Pee when you need to", "+20"],
+	["Nap", "+1 a second"], ["Stay quiet", "+5 to +25"], ["Tidy yard all day", "+500"],
+	["Fall harvest, per plant", "+5"], ["Dig, poop, pee: sunflower", "+250"], ["", ""],
 	["BAD DOG", ""],
-	["Burglar gets in", "-1000"], ["...with a package there", "-1500"], ["...with Santa's gifts", "-2000"],
-	["Jump on a friend", "-250"], ["Bark at a friend", "-50"], ["Friend steps in poop", "-100"],
-	["Rachel or Sophie does", "-500"], ["Friend trips in a hole", "-50"], ["Cat gets away", "-150"],
-	["Ruin seedling / sunflower", "-50 / -250"], ["Trample plants / tomatoes", "-30 / -50"], ["Wreck a lilac", "-100"],
-	["Dig a hole / a plant", "-15 / -25"], ["Pee or poop on plants", "-25"], ["Wear grass to mud", "-5"],
-	["Eat the burger", "-300 or +1000"], ["Skunked", "-25 / 2 sec"], ["Pets while stinky", "-50"],
-	["Pets from a burglar", "-100"], ["Bark at night", "-5"], ["Bark at nothing", "-10"],
-	["Holding it / thirsty", "-2 / 2 sec"], ["Winter mud / on deck", "-5 / -10"], ["", ""],
+	["Burglar gets in", "-1000"], ["...and takes a package", "-1500"], ["...and takes Santa's gifts", "-2000"],
+	["Sit for a burglar's pets", "-100"], ["Cat gets away", "-150"],
+	["Jump on a friend", "-250"], ["Bark at a friend", "-50"], ["Bark off a hidden friend", "-150"],
+	["Friend steps in your poop", "-100"], ["Rachel or Sophie does", "-500"], ["Friend trips in a hole", "-50"],
+	["Eat the burger (risky!)", "-300 or +1000"], ["Get skunked", "-25 every 2 sec"], ["Ask for pets while stinky", "-50"],
+	["Trample plants / tomatoes", "-30 / -50"], ["Wreck a lilac", "-100"], ["Ruin your own seedling", "-50"],
+	["Ruin your own sunflower", "-250"], ["Dig a hole / dig up a plant", "-15 / -25"],
+	["Pee or poop on plants", "-25"], ["Pee or poop on the deck", "-25"], ["Wear grass down to mud", "-5"],
+	["Winter: muddy paws", "-5"], ["Winter: mud on the deck", "-10"], ["Bark at night", "-5"],
+	["Keep barking at nothing", "-10"], ["Hold it too long", "-2 every 2 sec"], ["Summer: thirsty", "-2 every 2 sec"], ["", ""],
 	["BIG STUFF", ""],
-	["Fill the bark meter", "score to 0"], ["Scare off Rachel", "score flips"], ["Walk with Rachel", "yard reset"],
-	["Below 0", "slower"], ["1,000", "2x everything"], ["10,000", "you win!"],
+	["Fill the bark meter", "score goes to 0"], ["Scare off Rachel", "score flips"], ["Sit by Rachel: a walk", "fresh start"],
+	["Below 0", "you slow down"], ["1,000", "2x speed, points"], ["10,000", "you win!"],
 ]
 const WHO := {
 	delivery = "Delivery driver", visitor = "Guest", kid = "Sophie", neighbor = "Neighbor", rachel = "Rachel", santa = "Santa",
@@ -136,7 +140,7 @@ func draw_pause() -> void:
 		if i == cursor:
 			label(">", 92, y, view.YELLOW)
 		label(list[i][1], 108, y, view.YELLOW if i == cursor else Color.WHITE)
-	label("A: PICK   B: BACK", 124, 194, Color("b0a0d8"))
+	label("A: SELECT   B: BACK", 116, 194, Color("b0a0d8"))
 
 
 func draw_rows() -> void:

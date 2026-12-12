@@ -102,6 +102,7 @@
   .scoring table { width: 100%; border-collapse: collapse; font: inherit; color: inherit; }
   .scoring td { padding: 4px 24px 4px 0; }
   .scoring td:last-child { padding-right: 0; text-align: right; color: #ffe14d; }
+  .scoring th { padding: 14px 0 4px; text-align: left; font-weight: normal; color: #8fd14f; }
   #tally td:not(:first-child) { text-align: right; color: #ffe14d; }
   .season-toggle { display: block; margin: 0 0 12px; padding: 8px 12px; border: 3px solid #0c120a; background: #6b4423; color: #fff; font: inherit; cursor: pointer; }
   .open-buttons { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
@@ -252,12 +253,12 @@
   </div>
   <ul class="help">
     <li><kbd>Arrows</kbd> walk</li>
-    <li><kbd>Shift</kbd> + arrows chase</li>
+    <li><kbd>Shift</kbd> + arrows run</li>
     <li><kbd>Space</kbd> / <kbd>B</kbd> bark</li>
     <li><kbd>N</kbd> nap</li>
-    <li><kbd>D</kbd> dig (bad dog!), or fill a hole</li>
+    <li><kbd>D</kbd> dig a hole, or fill one</li>
     <li><kbd>E</kbd> pee (slows burglars)</li>
-    <li><kbd>O</kbd> poop when the meter is ready (a mine!)</li>
+    <li><kbd>O</kbd> poop when the meter's ready (burglars step in it)</li>
     <li><kbd>S</kbd> / <kbd>P</kbd> sit for pets</li>
     <li><kbd>R</kbd> restart</li>
     <li><kbd>?</kbd> / <kbd>H</kbd> scoring, <kbd>T</kbd> who you've met</li>
@@ -278,56 +279,63 @@
     </header>
     <button class="season-toggle" id="seasons">SEASONS: ON (Y)</button>
     <table>
-      <tr><td>Catch a burglar (you have to be moving)</td><td>+500</td></tr>
-      <tr><td>Guard their way in until a burglar gives up</td><td>+50</td></tr>
-      <tr><td>Bark away a noise at the gate (2 barks): burglar or friend?</td><td>+400 / −150</td></tr>
-      <tr><td>Scare off a burglar (3 barks), faster = more</td><td>+100 to +400</td></tr>
-      <tr><td>Burglar steps in your poop</td><td>+150</td></tr>
-      <tr><td>Run off a burglar while you're stinky (bark or poop)</td><td>+250 extra</td></tr>
-      <tr><td>Burglar trips in 2 holes and gives up</td><td>+100</td></tr>
+      <tr><th colspan="2">GOOD DOG</th></tr>
+      <tr><td>Catch a burglar by running into him</td><td>+500</td></tr>
+      <tr><td>Scare off a burglar with 3 barks (faster is worth more)</td><td>+100 to +400</td></tr>
+      <tr><td>Each bark that stops a burglar in his tracks</td><td>+25</td></tr>
+      <tr><td>Block the way in until a burglar gives up</td><td>+50</td></tr>
+      <tr><td>A burglar steps in your poop</td><td>+150</td></tr>
+      <tr><td>A burglar trips in 2 holes and gives up</td><td>+100</td></tr>
+      <tr><td>Bark from far away while a burglar is near a skunk: it sprays him</td><td>+300</td></tr>
+      <tr><td>Beat a burglar with a bark or poop while you're stinky</td><td>+250 extra</td></tr>
+      <tr><td>Bark twice at a noise when it turns out to be a burglar</td><td>+400</td></tr>
+      <tr><td>Sit for pets from a friend (once each, or every 5 seconds with Sophie)</td><td>+50</td></tr>
       <tr><td>Scare the cat back inside before it escapes</td><td>+75</td></tr>
-      <tr><td>Catch a rabbit (rare, fast)</td><td>+100</td></tr>
+      <tr><td>Catch a rabbit (rare and fast)</td><td>+100</td></tr>
       <tr><td>Catch a squirrel</td><td>+50</td></tr>
-      <tr><td>Pee when you need to (meter half full or more)</td><td>+20</td></tr>
-      <tr><td>Eat your dinner (bowl fills at 7am and 6pm)</td><td>+50</td></tr>
-      <tr><td>Drink from the water bowl</td><td>+15</td></tr>
-      <tr><td>Summer: thirsty (40 sec without a drink)</td><td>−2 every 2 sec</td></tr>
-      <tr><td>Fall harvest: every healthy plant when winter starts</td><td>+5 each</td></tr>
-      <tr><td>Winter: walk into a bed (muddy paws) / track mud onto the deck</td><td>−5 / −10 a tile</td></tr>
       <tr><td>Scare a squirrel off a plant it's eating</td><td>+25</td></tr>
-      <tr><td>Get pets from a friend (once each; Sophie every 5 sec)</td><td>+50</td></tr>
-      <tr><td>Sit for pets while you're stinky (uses up their pets)</td><td>−50</td></tr>
-      <tr><td>Sit by Rachel (rare, daytime): she takes you on a walk, the yard comes back good as new and a negative score goes back to 0</td><td>reset</td></tr>
-      <tr><td>Bark at a burglar</td><td>+25</td></tr>
-      <tr><td>Nap</td><td>+1 / sec</td></tr>
-      <tr><td>Stay quiet (every 10 sec without barking, grows)</td><td>+5 up to +25</td></tr>
+      <tr><td>Eat from your bowl (filled at 7am and 6pm)</td><td>+50</td></tr>
+      <tr><td>Drink from the water bowl</td><td>+15</td></tr>
+      <tr><td>Pee when the meter is at least half full</td><td>+20</td></tr>
+      <tr><td>Nap</td><td>+1 a second</td></tr>
+      <tr><td>Stay quiet: a bonus every 10 seconds that grows until you bark</td><td>+5 to +25</td></tr>
       <tr><td>Tidy yard: a whole day without trampling or digging</td><td>+500</td></tr>
-      <tr><td>Squirrel eats a plant / rabbit eats lettuce</td><td>−5 / −10</td></tr>
-      <tr><td>Spook a skunk at night (bark close or bump it; bark from farther to shoo it)</td><td>−25 every 2 sec for 2 min</td></tr>
-      <tr><td>Hold it with PEE or POO in the red</td><td>−2 every 2 sec</td></tr>
+      <tr><td>Fall harvest: every healthy plant when winter starts</td><td>+5 each</td></tr>
+      <tr><td>Grow a sunflower: dig a hole, poop in it, pee on it, then wait a minute</td><td>+250</td></tr>
+      <tr><th colspan="2">BAD DOG</th></tr>
+      <tr><td>A burglar gets inside</td><td>−1000</td></tr>
+      <tr><td>A burglar gets inside and takes a package</td><td>−1500</td></tr>
+      <tr><td>Sit for pets from a burglar</td><td>−100</td></tr>
       <tr><td>The cat gets away</td><td>−150</td></tr>
+      <tr><td>Jump on a friend (run right into them)</td><td>−250</td></tr>
+      <tr><td>Bark at a friend</td><td>−50</td></tr>
+      <tr><td>Bark twice at a noise when it turns out to be a friend</td><td>−150</td></tr>
+      <tr><td>A friend steps in your poop</td><td>−100</td></tr>
+      <tr><td>Rachel or Sophie steps in your poop</td><td>−500</td></tr>
+      <tr><td>A friend trips in a hole (after 2 trips they go home)</td><td>−50</td></tr>
+      <tr><td>Eat the burger off the grill (1 time in 5 it's WORTH IT: +1000)</td><td>−300</td></tr>
+      <tr><td>Get skunked: bark too close to a skunk or bump into it</td><td>−25 every 2 sec for 2 min</td></tr>
+      <tr><td>Sit for pets while you're stinky</td><td>−50</td></tr>
       <tr><td>Trample plants / tomatoes</td><td>−30 / −50</td></tr>
       <tr><td>Wreck a lilac (it takes 3 passes) or dig one up</td><td>−100</td></tr>
-      <tr><td>Dig a hole, poop in it (fertilize), then pee on it (water): it grows into a sunflower in about a minute</td><td>+250</td></tr>
-      <tr><td>Step on, dig, pee or poop on your seedling / sunflower (it's gone)</td><td>−50 / −250</td></tr>
+      <tr><td>Ruin your own seedling / sunflower</td><td>−50 / −250</td></tr>
+      <tr><td>Dig a hole / dig up a plant</td><td>−15 / −25</td></tr>
+      <tr><td>Pee or poop on plants or the deck</td><td>−25</td></tr>
+      <tr><td>A squirrel eats a plant / a rabbit eats lettuce</td><td>−5 / −10</td></tr>
       <tr><td>Wear grass down to mud</td><td>−5</td></tr>
-      <tr><td>Pee kills worn grass (a pee spot or a worn path)</td><td>−20</td></tr>
-      <tr><td>Pee or poop on plants, or pee on the deck</td><td>−25</td></tr>
-      <tr><td>A friend steps in your poop / trips in a hole (2 trips: they go home)</td><td>−100 / −50</td></tr>
-      <tr><td>Rachel or Sophie steps in your poop</td><td>−500</td></tr>
-      <tr><td>Dig a hole / dig up a plant (gone for good)</td><td>−15 / −25</td></tr>
-      <tr><td>Bark at nothing over and over</td><td>−10</td></tr>
-      <tr><td>Any bark at night (8pm–6am), the neighbors are asleep</td><td>−5</td></tr>
-      <tr><td>Bark at a friend</td><td>−50</td></tr>
-      <tr><td>Get pets from a burglar</td><td>−100</td></tr>
-      <tr><td>Eat the burger off the grill (1 in 5 times it's WORTH IT: +1000)</td><td>−300</td></tr>
-      <tr><td>Burglar gets inside (and takes any package at the door)</td><td>−1000 / −1500 with a package</td></tr>
-      <tr><td>Jump on a friend (run head-first into them)</td><td>−250</td></tr>
-      <tr><td>Fill the bark meter</td><td>BAD DOG: score to 0 (stays put if already below)</td></tr>
-      <tr><td>Scare Rachel off</td><td>VERY BAD DOG: score flips negative (doubles if already below)</td></tr>
-      <tr><td>Below 0 points</td><td>Bad dog: you move slower</td></tr>
-      <tr><td>1,000 points</td><td>Angel Doggie: halo, 2× speed, 2× points</td></tr>
-      <tr><td>10,000 points</td><td>You win! (and ???)</td></tr>
+      <tr><td>Pee on worn grass and kill it</td><td>−20</td></tr>
+      <tr><td>Winter: get muddy paws / track mud onto the deck</td><td>−5 / −10 a tile</td></tr>
+      <tr><td>Summer: go 40 seconds without a drink</td><td>−2 every 2 sec</td></tr>
+      <tr><td>Hold it when PEE or POO is in the red</td><td>−2 every 2 sec</td></tr>
+      <tr><td>Bark at night, when the neighbors are asleep</td><td>−5</td></tr>
+      <tr><td>Keep barking at nothing</td><td>−10</td></tr>
+      <tr><th colspan="2">BIG STUFF</th></tr>
+      <tr><td>Fill the bark meter: BAD DOG</td><td>score goes to 0</td></tr>
+      <tr><td>Scare off Rachel: VERY BAD DOG</td><td>score flips negative</td></tr>
+      <tr><td>Sit by Rachel (rare, daytime): she takes you for a walk, the yard is fixed and a negative score is cleared</td><td>fresh start</td></tr>
+      <tr><td>Below 0 points</td><td>you slow down</td></tr>
+      <tr><td>1,000 points: Angel Doggie</td><td>2× speed and points</td></tr>
+      <tr><td>10,000 points</td><td>you win! (and ???)</td></tr>
     </table>
     </div>
   </dialog>

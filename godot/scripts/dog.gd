@@ -236,8 +236,7 @@ func update_stink() -> void:
 	stink -= 1
 	if stink % Config.STINK.every == 0:
 		world.award(Config.POINTS.stinky, "STINKY", over_head())
-	if world.tick % 6 == 0:
-		world.drift(pos + Vector2(6 + randf() * 20, 4), Vector2((randf() - 0.5) * 0.4, -0.4), 30, Color("9be37a"))
+	world.stink_puff(pos + Vector2(6, 4))
 
 
 func update_needs() -> void:
@@ -360,7 +359,11 @@ func poop() -> void:
 		spoil_plants(Config.POINTS.poop_on_plants, "POOPED ON PLANTS")
 	else:
 		world.poops.append({ pos = Vector2(pos.x + (4 if dir > 0 else 22), at.y), t = Config.POOP.lasts })
-		world.say("plop", over_head())
+		if t == "K":
+			world.award(Config.POINTS.poop_on_deck, "POOPED ON DECK", over_head())
+			world.sound.emit("bad")
+		else:
+			world.say("plop", over_head())
 
 
 func drink() -> void:
@@ -414,7 +417,7 @@ func check_burger() -> void:
 			world.sound.emit("great")
 			return
 		world.award(Config.POINTS.ate_burger, "ATE THE BURGER", label)
-		world.show_banner("BAD DOG! THAT WAS DINNER", 180)
+		world.show_banner("BAD DOG! THAT WAS FOR DINNER", 180)
 		world.sound.emit("wipeout")
 	elif reach < 48 and world.tick % 60 == 0:
 		world.say("sniff sniff", over_head())

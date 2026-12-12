@@ -359,7 +359,7 @@ func update_clock() -> void:
 	day += 1
 	if tidy_today:
 		award(Config.POINTS.tidy_day, "TIDY YARD", dogs[0].over_head())
-		show_banner("TIDY YARD! A WHOLE DAY", 180)
+		show_banner("TIDY YARD ALL DAY!", 180)
 		sound.emit("great")
 	tidy_today = true
 
@@ -599,6 +599,20 @@ func hear_bark(d: Dog, mouth: Vector2) -> Dictionary:
 		else:
 			say("...", spot + Vector2(0, 18))
 
+	if skunk and not skunk.leaving:
+		var away: float = mouth.distance_to(skunk.pos)
+		if away < Config.STINK.spook_radius:
+			heard.target = true
+			spook_skunk(d)
+		elif skunk_can_spray_burglar():
+			heard.target = true
+			skunk_burglar()
+		elif away < Config.STINK.shoo_radius:
+			heard.target = true
+			met.emit("skunk", "scared")
+			skunk.leaving = true
+			say("shoo", skunk.pos - Vector2(0, 16))
+
 	if burglar and not burglar.hidden and not burglar.fleeing and mouth.distance_to(burglar.center()) < 80:
 		heard.target = true
 		bark_at_burglar(d)
@@ -610,17 +624,6 @@ func hear_bark(d: Dog, mouth: Vector2) -> Dictionary:
 				met.emit(s.kind, "scared")
 			s.tallied = true
 			s.scared = 60
-
-	if skunk and not skunk.leaving:
-		var away: float = mouth.distance_to(skunk.pos)
-		if away < Config.STINK.shoo_radius:
-			heard.target = true
-			if away < Config.STINK.spook_radius:
-				spook_skunk(d)
-			else:
-				met.emit("skunk", "scared")
-				skunk.leaving = true
-				say("shoo", skunk.pos - Vector2(0, 16))
 
 	if cat and mouth.distance_to(cat.pos) < Config.CAT.spook_radius:
 		heard.target = true
@@ -652,7 +655,7 @@ func bark_at_burglar(d: Dog) -> void:
 		var bonus := roundi(Config.POINTS.fast_scare_bonus * maxf(0, 1.0 - float(elapsed) / Config.FAST_SCARE_TICKS))
 		award(Config.POINTS.scare_off_burglar + bonus, "FAST SCARE" if bonus > 150 else "RAN OFF", b.over_head())
 		stinky_bonus(d.stink > 0, b.over_head(18))
-		show_banner("BURGLAR RAN OFF IN %.1fs!" % (elapsed / 60.0))
+		show_banner("BURGLAR RAN OFF IN %.1f SECONDS!" % (elapsed / 60.0))
 	elif b.frozen <= 0:
 		b.frozen = 90
 		award(Config.POINTS.scare_burglar, "SCARED", b.over_head())
@@ -699,7 +702,7 @@ func pets_from_friend(d: Dog, friend: Visitor) -> void:
 		start_walk(friend)
 		return
 	if not ready:
-		say("in a bit" if again else "already petted", d.over_head())
+		say("again in a bit" if again else "already petted", d.over_head())
 		return
 	friend.petted[d.index] = tick
 	if d.stink > 0:
@@ -854,8 +857,37 @@ func spook_skunk(d: Dog) -> void:
 	show_banner("SKUNKED!")
 	sound.emit("bad")
 	rumble.emit(d.index, 0.5, 0.5, 0.4)
+	spray_cloud(skunk.pos)
+
+
+func spray_cloud(at: Vector2) -> void:
 	for i in 24:
-		drift(skunk.pos - Vector2(0, 4), Vector2((randf() - 0.5) * 3, -randf() * 2), 40, Color("9be37a"))
+		drift(at - Vector2(0, 4), Vector2((randf() - 0.5) * 3, -randf() * 2), 40, Color("9be37a"))
+
+
+func stink_puff(at: Vector2) -> void:
+	if tick % 6 == 0:
+		drift(at + Vector2(randf() * 20, 0), Vector2((randf() - 0.5) * 0.4, -0.4), 30, Color("9be37a"))
+
+
+func skunk_can_spray_burglar() -> bool:
+	return burglar and not burglar.hidden and not burglar.fleeing and burglar.center().distance_to(skunk.pos) < Config.STINK.spray_radius
+
+
+func skunk_burglar() -> void:
+	var b := burglar
+	met.emit("skunk", "scared")
+	skunk.leaving = true
+	skunk.dir = 1 if b.center().x > skunk.pos.x else -1
+	b.frozen = 0
+	b.stinky = true
+	scare_off(b)
+	award(Config.POINTS.skunked_burglar, "SKUNKED", b.over_head())
+	show_banner("THE SKUNK GOT THE BURGLAR!")
+	sound.emit("great")
+	rumble.emit(EVERYONE, 0.4, 0.4, 0.3)
+	spray_cloud(skunk.pos)
+	spray_cloud(b.center())
 
 
 func update_skunk() -> void:
@@ -983,7 +1015,7 @@ func guard_check(b: Visitor) -> void:
 	if b.stalled < Config.GUARD.patience:
 		return
 	award(Config.POINTS.guarded, "GUARDED", b.over_head())
-	show_banner("BURGLAR GAVE UP!")
+	show_banner("THE BURGLAR GAVE UP!")
 	sound.emit("good")
 	scare_off(b)
 
@@ -999,6 +1031,8 @@ func update_burglar() -> void:
 	if not b.fleeing and b.on_last_leg() and (tick % Config.GUARD.rethink_ticks == 0 or not b.chose_entry):
 		b.chose_entry = true
 		choose_entry(b)
+	if b.stinky:
+		stink_puff(b.pos + Vector2(2, 4))
 	b.slip = maxi(0, b.slip - 1)
 	b.avoid_dogs = b.slip == 0
 	if not b.fleeing and b.avoid_dogs:
@@ -1026,15 +1060,15 @@ func update_burglar() -> void:
 	if tripped(b):
 		b.frozen = 45
 		if b.trips >= Config.TRIPS_TO_GIVE_UP:
-			award(Config.POINTS.burglar_blocked, "TRIPPED OUT", b.over_head())
-			show_banner("BURGLAR GAVE UP!")
+			award(Config.POINTS.burglar_blocked, "TRIPPED TWICE", b.over_head())
+			show_banner("THE BURGLAR GAVE UP!")
 			sound.emit("great")
 			scare_off(b)
 
 	if stepped_in_poop(b):
 		award(Config.POINTS.poop_mine, "STEPPED IN IT", b.over_head())
 		stinky_bonus(dogs.any(func(d): return d.stink > 0), b.over_head(18))
-		show_banner("BURGLAR STEPPED IN POOP!")
+		show_banner("THE BURGLAR STEPPED IN POOP!")
 		sound.emit("great")
 		b.frozen = 0
 		scare_off(b)
@@ -1070,7 +1104,7 @@ func rob(b: Visitor) -> void:
 		show_banner("THE BURGLAR STOLE THE PACKAGE!")
 	else:
 		award(Config.POINTS.robbed, "ROBBED", b.over_head())
-		show_banner("BURGLAR GOT IN!")
+		show_banner("THE BURGLAR GOT IN!")
 	packages.clear()
 	sound.emit("bad")
 	rumble.emit(EVERYONE, 1.0, 0.3, 1.0)
@@ -1247,7 +1281,7 @@ func update_friend(p: Visitor) -> void:
 	if not p.touched and dogs.any(func(d): return d.jumped_on(p)):
 		p.touched = true
 		scare_off(p)
-		award(Config.POINTS.jump_on_friend, "JUMPED ON", p.over_head())
+		award(Config.POINTS.jump_on_friend, "JUMPED UP", p.over_head())
 		sound.emit("bad")
 
 
@@ -1380,7 +1414,7 @@ func update() -> void:
 	update_effects()
 	if has_halo() and not halo_earned:
 		halo_earned = true
-		show_banner("ANGEL DOGGIE! 2X SPEED 2X POINTS", 240)
+		show_banner("ANGEL DOGGIE! 2X SPEED, 2X POINTS", 240)
 		sound.emit("angel")
 	if is_legend() and not legend_earned:
 		legend_earned = true
