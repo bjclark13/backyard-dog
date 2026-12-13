@@ -1,4 +1,10 @@
 {
+  const capture = (el, e) => {
+    try {
+      el.setPointerCapture(e.pointerId);
+    } catch {}
+  };
+
   for (const btn of document.querySelectorAll('[data-key]')) {
     const key = btn.dataset.key;
     const up = () => {
@@ -7,12 +13,13 @@
     };
     btn.addEventListener('pointerdown', e => {
       e.preventDefault();
-      btn.setPointerCapture(e.pointerId);
+      capture(btn, e);
       btn.classList.add('down');
       pressKey(key);
     });
     btn.addEventListener('pointerup', up);
     btn.addEventListener('pointercancel', up);
+    btn.addEventListener('lostpointercapture', up);
   }
 
   const pad = document.getElementById('pad');
@@ -56,25 +63,30 @@
 
   document.addEventListener('pointerdown', e => {
     const flipped = document.documentElement.classList.contains('flip');
-    if (padPointer !== null || (e.clientX > innerWidth / 2) !== flipped) return;
+    if ((e.clientX > innerWidth / 2) !== flipped) return;
     if (e.target.closest('button, dialog')) return;
     if (!document.documentElement.classList.contains('touch')) return;
     if (matchMedia('(orientation: portrait)').matches && e.clientY < document.querySelector('canvas').getBoundingClientRect().bottom) return;
     e.preventDefault();
+    letGo();
     const radius = pad.getBoundingClientRect().width / 2;
     const room = radius * CHASE_AT + 4;
     const cx = clamp(e.clientX, room, innerWidth - room);
     const cy = clamp(e.clientY, room, innerHeight - room);
     pad.style.cssText = `position: fixed; margin: 0; left: ${cx - radius}px; top: ${cy - radius}px;`;
     padPointer = e.pointerId;
-    pad.setPointerCapture(e.pointerId);
+    capture(pad, e);
     steer(e);
   });
 
   const mine = e => e.pointerId === padPointer;
-  pad.addEventListener('pointermove', e => mine(e) && steer(e));
-  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
-    pad.addEventListener(type, e => mine(e) && letGo());
+  addEventListener('pointermove', e => mine(e) && steer(e));
+  for (const type of ['pointerup', 'pointercancel']) {
+    addEventListener(type, e => mine(e) && letGo());
+  }
+  // iOS sometimes drops the pointerup, so let go whenever no fingers are left on the screen.
+  for (const type of ['touchend', 'touchcancel']) {
+    addEventListener(type, e => e.touches.length === 0 && letGo());
   }
   document.getElementById('flip').addEventListener('pointerdown', e => {
     e.preventDefault();
