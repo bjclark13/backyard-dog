@@ -26,7 +26,7 @@
   const knob = document.getElementById('knob');
   const STICK_KEYS = ['arrowleft', 'arrowright', 'arrowup', 'arrowdown', 'shift'];
   const DEAD_ZONE = 0.35;
-  const CHASE_AT = 1.75;
+  const chaseAt = radius => Math.min(1.75, 1 + 35 / radius);
   let padPointer = null;
 
   const hold = (key, on) => (on ? held.add(key) : held.delete(key));
@@ -46,7 +46,7 @@
     hold('arrowright', dx > DEAD_ZONE);
     hold('arrowup', dy < -DEAD_ZONE);
     hold('arrowdown', dy > DEAD_ZONE);
-    const chasing = reach > CHASE_AT;
+    const chasing = reach > chaseAt(radius);
     hold('shift', chasing);
     pad.classList.toggle('chase', chasing);
   }
@@ -70,7 +70,7 @@
     e.preventDefault();
     letGo();
     const radius = pad.getBoundingClientRect().width / 2;
-    const room = radius * CHASE_AT + 4;
+    const room = radius * chaseAt(radius) + 4;
     const cx = clamp(e.clientX, room, innerWidth - room);
     const cy = clamp(e.clientY, room, innerHeight - room);
     pad.style.cssText = `position: fixed; margin: 0; left: ${cx - radius}px; top: ${cy - radius}px;`;
