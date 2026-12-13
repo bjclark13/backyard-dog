@@ -1,0 +1,23 @@
+const HERO = {
+  label: 'SUPERHERO',
+  name: 'Superhero',
+  the: 'THE ',
+  art: [
+    '............',
+    '...LLLLLL...',
+    '..LLLLLLLL..',
+    '..LwwLLwwL..',
+    '..LssssssL..',
+    '...ssssss...',
+    '.LLvvvvvvLL.',
+    'LLvvvhhvvvLL',
+    'LLvvhhhhvvLL',
+    'LL.vvhhvv.LL',
+    'LL.hhhhhh.LL',
+    'LL.vvvvvv.LL',
+    'LL.vv..vv.LL',
+    'L..vv..vv..L',
+    '...LL..LL...',
+    '..LLL..LLL..',
+  ],
+};
