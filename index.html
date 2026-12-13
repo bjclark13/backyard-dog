@@ -143,7 +143,7 @@
   }
   html.touch { touch-action: none; }
   .touch h1, .touch .help, .touch .open-buttons { display: none; }
-  .touch .scoring { font-size: 8px; }
+  .touch .scoring { font-size: clamp(8px, 1.9vmin, 14px); }
   .touch canvas {
     grid-column: 2;
     grid-row: 1;
@@ -195,11 +195,11 @@
     border-radius: 50%;
     background: #6b4423;
     color: #fff;
-    font: 8px "Press Start 2P", monospace;
+    font: max(8px, calc(var(--btn) * 0.17)) "Press Start 2P", monospace;
     box-shadow: 0 4px 0 #0c120a;
     touch-action: none;
   }
-  .buttons .bark { grid-column: span 2; height: calc(var(--btn) * 1.15); border-radius: var(--btn); background: #b03a2e; font-size: 10px; }
+  .buttons .bark { grid-column: span 2; height: calc(var(--btn) * 1.15); border-radius: var(--btn); background: #b03a2e; font-size: max(10px, calc(var(--btn) * 0.22)); }
   button.down { transform: translateY(3px); box-shadow: 0 1px 0 #0c120a; }
 
   .touch .system {
@@ -210,7 +210,7 @@
     left: calc(env(safe-area-inset-left) + 6px);
   }
   .system button { width: var(--sys); height: var(--sys); box-shadow: 0 3px 0 #0c120a; }
-  .system .flip, .system [data-open="tally"] { font: 14px monospace; }
+  .system .flip, .system [data-open="tally"] { font: max(14px, calc(var(--btn) * 0.28)) monospace; }
 
   .touch.flip .pad { grid-column: 3; justify-self: end; margin: 0 6px 0 0; }
   .touch.flip .buttons { grid-column: 1; justify-self: start; margin: 0 0 0 6px; }
@@ -218,7 +218,7 @@
 
   @media (orientation: portrait) {
     .touch body {
-      --btn: clamp(40px, min(14vw, 8dvh), 72px);
+      --btn: clamp(40px, min(14vw, 8dvh), 100px);
       grid-template-columns: 1fr 1fr;
       grid-template-rows: auto minmax(0, 1fr) auto;
       align-items: center;
