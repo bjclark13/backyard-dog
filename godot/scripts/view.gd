@@ -96,6 +96,10 @@ func draw_things_on_ground() -> void:
 		sprite("poop", m.pos - Vector2(6, 8))
 		var t: float = world.tick + m.pos.x
 		px(m.pos.x + sin(t / 9) * 6, m.pos.y - 12 + cos(t / 7) * 3, 1, 1, Color("121218"))
+	for d in world.dogs:
+		for b in d.dream_bones:
+			px(b.x - 6, b.y + 5, 12, 2, Color(0, 0, 0, 0.2))
+			sprite("bone", b - Vector2(8, 4 - roundi(sin(world.tick / 20.0 + b.x))))
 	draw_water_bowl()
 	draw_food_bowl()
 	if world.burger:

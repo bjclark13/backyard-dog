@@ -13,6 +13,7 @@ func _init() -> void:
 	check_skunk()
 	check_deck()
 	check_catches()
+	check_dream()
 	check_night_visitors()
 	check_two_dogs()
 	check_winter()
@@ -140,6 +141,18 @@ func check_catches() -> void:
 		w.critters[0].pos = w.dogs[0].center()
 		run(w, 1)
 		expect(w.critters.is_empty() and w.score == catch[1] and not w.particles.is_empty(), "catching a %s pays %d with confetti" % catch)
+
+
+func check_dream() -> void:
+	var w := new_world()
+	quiet(w)
+	var d := w.dogs[0]
+	d.press("nap")
+	run(w, 900)
+	expect(d.dream_bones.size() > 5, "napping fills the yard with bones (%d)" % d.dream_bones.size())
+	d.press("nap")
+	run(w, 1)
+	expect(d.dream_bones.is_empty(), "the bones vanish when she wakes up")
 
 
 func check_night_visitors() -> void:

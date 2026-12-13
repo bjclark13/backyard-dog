@@ -11,8 +11,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Backyard Dog">
 <meta name="theme-color" content="#1d2b1a">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+<link rel="preload" href="PressStart2P.ttf" as="font" type="font/ttf" crossorigin>
 <script>
   if (matchMedia('(pointer: coarse)').matches || new URLSearchParams(location.search).has('touch')) {
     document.documentElement.classList.add('touch');
@@ -22,6 +21,7 @@
   } catch {}
 </script>
 <style>
+  @font-face { font-family: "Press Start 2P"; src: url(PressStart2P.ttf); font-display: swap; }
   body {
     margin: 0;
     min-height: 100vh;
@@ -103,6 +103,8 @@
   .scoring td { padding: 4px 24px 4px 0; }
   .scoring td:last-child { padding-right: 0; text-align: right; color: #ffe14d; }
   .scoring th { padding: 14px 0 4px; text-align: left; font-weight: normal; color: #8fd14f; }
+  .best { margin: 4px 0 12px; }
+  .best span { color: #ffe14d; }
   .treat { margin: 24px 0 8px; text-align: center; }
   .treat a { display: inline-block; margin: 8px; }
   #tally td:not(:first-child) { text-align: right; color: #ffe14d; }
@@ -271,8 +273,8 @@
     <button class="open-scoring" data-open="scoring">HOW SCORING WORKS (?)</button>
     <button class="open-scoring" data-open="tally">WHO YOU'VE MET (T)</button>
     <button class="open-scoring" id="fullscreen">FULL SCREEN (F)</button>
-    <a class="open-scoring" href="https://github.com/bjclark13/backyard-dog/releases/latest" target="_blank" rel="noopener">DOWNLOAD FOR MAC / PC</a>
-    <a class="open-scoring" href="https://venmo.com/u/BJ-Clark-2" target="_blank" rel="noopener">BUY SADIE A TREAT</a>
+    <a class="open-scoring web-only" href="https://github.com/bjclark13/backyard-dog/releases/latest" target="_blank" rel="noopener">DOWNLOAD FOR MAC / PC</a>
+    <a class="open-scoring web-only" href="https://venmo.com/u/BJ-Clark-2" target="_blank" rel="noopener">BUY SADIE A TREAT</a>
   </div>
   <dialog class="scoring" id="scoring">
     <div class="sheet">
@@ -340,7 +342,7 @@
       <tr><td>1,000 points: Angel Doggie</td><td>2× speed and points</td></tr>
       <tr><td>10,000 points</td><td>you win! (and ???)</td></tr>
     </table>
-    <p class="treat">Like the game? <a class="open-scoring" href="https://venmo.com/u/BJ-Clark-2" target="_blank" rel="noopener">BUY SADIE A TREAT</a></p>
+    <p class="treat web-only">Like the game? <a class="open-scoring" href="https://venmo.com/u/BJ-Clark-2" target="_blank" rel="noopener">BUY SADIE A TREAT</a></p>
     </div>
   </dialog>
   <dialog class="scoring" id="tally">
@@ -349,20 +351,23 @@
       <span>WHO YOU'VE MET</span>
       <button data-close aria-label="Close">X</button>
     </header>
+    <p class="best">BEST SCORE <span id="best"></span></p>
     <table id="tally-rows"></table>
     </div>
   </dialog>
+  <script src="hero.js"></script>
   <script src="game.js"></script>
   <script src="touch.js"></script>
   <script>
     {
       const WHO = {
         delivery: 'Delivery driver', visitor: 'Guest', kid: 'Sophie', neighbor: 'Neighbor', rachel: 'Rachel',
-        santa: 'Santa', batman: 'Batman', burglar: 'Burglar', cat: 'Cat',
+        santa: 'Santa', hero: HERO.name, burglar: 'Burglar', cat: 'Cat',
         squirrel: 'Squirrel', rabbit: 'Rabbit', skunk: 'Skunk',
       };
       const cell = (tag, text) => Object.assign(document.createElement(tag), { textContent: text });
       function fillTally() {
+        document.getElementById('best').textContent = bestScore;
         const rows = Object.entries(state.tallies);
         const table = document.getElementById('tally-rows');
         table.replaceChildren();

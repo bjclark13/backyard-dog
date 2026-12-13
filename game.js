@@ -32,8 +32,8 @@ const SPEED = {
   catFlee: 1.8,
   neighbor: 0.4,
   santa: 0.5,
-  batman: 0.8,
-  batmanHunting: 1.4,
+  hero: 0.8,
+  heroHunting: 1.4,
 };
 
 const POINTS = {
@@ -41,7 +41,7 @@ const POINTS = {
   rabbit: 150,
   catHome: 75,
   burglar: 500,
-  batmanCatch: 250,
+  heroCatch: 250,
   scareBurglar: 25,
   nap: 1,
   quietDog: 5,
@@ -121,7 +121,7 @@ const season = () => (seasonsOn ? SEASONS[state.season] : 'CLASSIC');
 const santaTonight = () => isWinter() || !seasonsOn;
 const isWinter = () => season() === 'WINTER';
 const snowPace = () => (isWinter() ? WEATHER.snowPace : 1);
-const NIGHTLY = { visits: { santa: 1, batman: 2 }, hurry: [23, 6], retryTicks: 120 };
+const NIGHTLY = { visits: { santa: 1, hero: 2 }, hurry: [23, 6], retryTicks: 120 };
 const isNightly = k => k in NIGHTLY.visits;
 const visitsTonight = k => (state.visited[k]?.night === nightOf() ? state.visited[k].n : 0);
 const owesVisit = k => visitsTonight(k) < NIGHTLY.visits[k];
@@ -156,6 +156,7 @@ const COOKOUTS = [[12, 14], [17, 19]];
 const SQUIRREL_MUNCH_TICKS = 90;
 const STINK = { ticks: 7200, every: 120, spookRadius: 80, shooRadius: 160, touchRadius: 30, sprayRadius: 96, stays: 2400 };
 const HOLDING_EVERY = 120;
+const DREAM = { bones: 12, every: 45, spacing: 36 };
 const CAT = { spookRadius: 80, touchRadius: 34, scaredTicks: 120 };
 const QUIET = { ticks: 600, maxStreak: 5 };
 const SPAWN = { squirrel: [480, 900], rabbit: [2400, 4200], skunk: [1800, 3600], cat: [3600, 7200], burglar: [3000, 4800], nightBurglars: 2, friend: [1500, 2700] };
@@ -429,24 +430,8 @@ const ART = {
     '...ss..ss...',
     '..www..www..',
   ],
-  batman: [
-    '..k......k..',
-    '..kk....kk..',
-    '..kkkkkkkk..',
-    '..kkwkkwkk..',
-    '..kksssskk..',
-    '...kssssk...',
-    '.kkaaaaaakk.',
-    'kkaaaaaaaakk',
-    'kkkaakkaakkk',
-    'kk.aaaaaa.kk',
-    'kk.hhhhhh.kk',
-    'kk.aaaaaa.kk',
-    'kk.aa..aa.kk',
-    'k..aa..aa..k',
-    '...kk..kk...',
-    '..kkk..kkk..',
-  ],
+  hero: HERO.art,
+  bone: ['ww....ww', 'wwwwwwww', 'waaaaaaw', 'ww....ww'],
   halo: ['.hhhhhh.', 'h......h', '.hhhhhh.'],
   poop: ['..u...', '.uuu..', '.uddu.', 'uuuuuu', 'dddddd'],
   burger: ['.cccc.', 'cccccc', 'llllll', 'dddddd', '.cccc.'],
@@ -518,11 +503,11 @@ const FRIENDS = {
     speed: SPEED.santa,
     path: () => [GATE_SPOT, mid(), { ...DOOR_SPOT, wait: 90, drop: true }, mid(), GATE_SPOT],
   },
-  batman: {
-    label: 'BATMAN',
+  hero: {
+    label: HERO.label,
     hours: [21, 6],
     exit: SIDE_SPOT,
-    speed: SPEED.batman,
+    speed: SPEED.hero,
     path: () => [SIDE_SPOT, { ...mid(), wait: 150 }, { ...mid(), wait: 150 }, SIDE_SPOT],
   },
 };
@@ -612,6 +597,7 @@ function reset() {
     floats: [],
     particles: [],
     hearts: [],
+    bones: [],
     banner: null,
     haloEarned: false,
     legendEarned: false,
@@ -945,7 +931,7 @@ function scareOffUnseen(p, spot) {
   }
   const { label } = FRIENDS[p.kind];
   award(POINTS.scaredOffUnseenFriend, label, spot.x, y);
-  const named = ['kid', 'rachel', 'santa', 'batman'].includes(p.kind);
+  const named = ['kid', 'rachel', 'santa'].includes(p.kind) || (p.kind === 'hero' && !HERO.the);
   banner(`OOPS, IT WAS ${named ? '' : 'THE '}${label}`);
   SFX.bad();
   if (p.kind === 'rachel') badDog('SCARED RACHEL', spot.x, y - 8, true);
@@ -1881,7 +1867,7 @@ function spawnFriend() {
   const h = hour();
   const kinds = Object.keys(FRIENDS).filter(k => {
     const gateClear = FRIENDS[k].exit !== GATE_SPOT || (!gateBusy() && !state.burglar);
-    const sideClear = FRIENDS[k].exit !== SIDE_SPOT || (!sideBusy() && (!state.burglar || k === 'batman'));
+    const sideClear = FRIENDS[k].exit !== SIDE_SPOT || (!sideBusy() && (!state.burglar || k === 'hero'));
     const inSeason = k !== 'santa' || santaTonight();
     return inHours(h, FRIENDS[k].hours) && gateClear && sideClear && inSeason && !state.people.some(p => p.kind === k);
   });
@@ -1915,11 +1901,11 @@ function hunt(p, b) {
   }
   p.hunting = true;
   const next = p.route[0];
-  walk(p, next.x, next.y, SPEED.batmanHunting);
+  walk(p, next.x, next.y, SPEED.heroHunting);
   if (p.x === next.x && p.y === next.y) p.route.shift();
   if (!overlap(personBox(p), personBox(b))) return;
-  award(POINTS.batmanCatch, 'BATMAN!', b.x + 12, b.y - 10);
-  banner('BATMAN GOT THE BURGLAR!');
+  award(POINTS.heroCatch, `${HERO.label}!`, b.x + 12, b.y - 10);
+  banner(`${HERO.the}${HERO.label} GOT THE BURGLAR!`);
   SFX.great();
   state.burglar = null;
   p.route = p.hunting = null;
@@ -1943,7 +1929,7 @@ function updatePeople() {
     }
     const boost = p.fleeing ? FLEE_SPEEDUP : p.startled > 0 ? 2 : 1;
     const speed = FRIENDS[p.kind].speed * boost * snowPace();
-    if (p.kind === 'batman' && !p.fleeing && state.burglar && !state.burglar.hidden) hunt(p, state.burglar);
+    if (p.kind === 'hero' && !p.fleeing && state.burglar && !state.burglar.hidden) hunt(p, state.burglar);
     else {
       if (p.hunting) p.route = p.hunting = null;
       if (followPath(p, speed)) p.gone = true;
@@ -2116,7 +2102,29 @@ function dirt(x, y, color) {
   state.particles.push({ x, y, vx: (Math.random() - 0.5) * 2, vy: -1 - Math.random(), t: 20, color });
 }
 
+function updateDream(d) {
+  if (d.mode !== 'nap') {
+    for (const b of state.bones) poof(b.x, b.y);
+    state.bones = [];
+    return;
+  }
+  if (state.bones.length >= DREAM.bones || d.napTicks % DREAM.every !== 1) return;
+  const spot = mid();
+  const at = { x: spot.x + PERSON_FEET.x, y: spot.y + PERSON_FEET.y };
+  if (state.bones.some(b => dist(b.x, b.y, at.x, at.y) < DREAM.spacing)) return;
+  state.bones.push(at);
+  poof(at.x, at.y);
+}
+
+function poof(x, y) {
+  for (let i = 0; i < 8; i++) {
+    const angle = (i / 8) * Math.PI * 2;
+    state.particles.push({ x, y, vx: Math.cos(angle) * 0.6, vy: Math.sin(angle) * 0.6, t: 18, color: '#ffffff', floats: true });
+  }
+}
+
 function updateEffects() {
+  updateDream(state.dog);
   for (const f of state.floats) { f.t--; f.y -= 0.35; }
   state.floats = state.floats.filter(f => f.t > 0);
   if (state.burger && state.tick % 10 === 0) {
@@ -2140,8 +2148,25 @@ function updateEffects() {
   if (state.dog.barkAnim > 0) state.dog.barkAnim--;
 }
 
+let bestScore = (() => {
+  try {
+    return Number(localStorage.getItem('sadie.best')) || 0;
+  } catch {
+    return 0;
+  }
+})();
+
+function saveBest() {
+  if (state.score <= bestScore) return;
+  bestScore = state.score;
+  try {
+    localStorage.setItem('sadie.best', bestScore);
+  } catch {}
+}
+
 function update() {
   state.tick++;
+  saveBest();
   updateClock();
   updateDog();
   updateSquirrels();
@@ -2760,6 +2785,12 @@ function drawPuddle(m) {
   ctx.globalAlpha = 1;
 }
 
+function drawBone(b) {
+  const bob = Math.round(Math.sin(state.tick / 20 + b.x));
+  px(ctx, b.x - 6, b.y + 5, 12, 2, 'rgba(0,0,0,0.2)');
+  sprite(SPR.bone.R, b.x - 8, b.y - 4 + bob);
+}
+
 function drawPoop(m) {
   sprite(SPR.poop.R, m.x - 6, m.y - 8);
   const t = state.tick + m.x;
@@ -2854,6 +2885,7 @@ function draw() {
   state.packages.forEach(drawPackage);
   state.puddles.forEach(drawPuddle);
   state.poops.forEach(drawPoop);
+  state.bones.forEach(drawBone);
   drawBowl();
   drawFoodBowl();
   drawBurger();

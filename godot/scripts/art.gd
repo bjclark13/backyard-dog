@@ -284,6 +284,12 @@ const ROWS := {
 		"h......h",
 		".hhhhhh.",
 	],
+	bone = [
+		"ww....ww",
+		"wwwwwwww",
+		"waaaaaaw",
+		"ww....ww",
+	],
 	poop = [
 		"..u...",
 		".uuu..",

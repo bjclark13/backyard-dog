@@ -1,0 +1,23 @@
+const HERO = {
+  label: 'BATMAN',
+  name: 'Batman',
+  the: '',
+  art: [
+    '..k......k..',
+    '..kk....kk..',
+    '..kkkkkkkk..',
+    '..kkwkkwkk..',
+    '..kksssskk..',
+    '...kssssk...',
+    '.kkaaaaaakk.',
+    'kkaaaaaaaakk',
+    'kkkaakkaakkk',
+    'kk.aaaaaa.kk',
+    'kk.hhhhhh.kk',
+    'kk.aaaaaa.kk',
+    'kk.aa..aa.kk',
+    'k..aa..aa..k',
+    '...kk..kk...',
+    '..kkk..kkk..',
+  ],
+};

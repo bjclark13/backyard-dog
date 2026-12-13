@@ -72,6 +72,7 @@ const MEALS := [7, 18]
 const COOKOUTS := [[12, 14], [17, 19]]
 const STINK := { ticks = 7200, every = 120, spook_radius = 80.0, shoo_radius = 160.0, touch_radius = 30.0, spray_radius = 96.0, stays = 2400 }
 const HOLDING_EVERY := 120
+const DREAM := { bones = 12, every = 45, spacing = 36.0 }
 const CAT := { spook_radius = 80.0, touch_radius = 34.0, scared_ticks = 120 }
 const QUIET := { ticks = 600, max_streak = 5 }
 const SPAWN := {

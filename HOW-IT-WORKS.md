@@ -332,7 +332,7 @@ All the values are in `POINTS` at the top of `game.js`:
 | Fall harvest: each healthy bed tile or sunflower when winter starts | +5 |
 | Sit by Rachel: a walk that resets the yard (`comeHome()`) | all damage undone, and a negative score goes back to 0 |
 | Get pets from a burglar | −100 |
-| Napping | +1 / sec |
+| Napping (dream bones appear while she sleeps, just for looks: `updateDream()`) | +1 / sec |
 | Stay quiet, every 10s without a bark | +5, +10, ... up to +25 |
 | Tidy yard: a whole day with no trampling or digging | +500 at midnight |
 | Squirrel eats a plant / rabbit eats lettuce | −5 / −10 |

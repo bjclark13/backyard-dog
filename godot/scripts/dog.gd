@@ -24,6 +24,7 @@ var bark_meter := 0.0
 var last_bark := 0
 var quiet_streak := 0
 var nap_ticks := 0
+var dream_bones: Array[Vector2] = []
 var bladder := 30.0
 var bowels := 10.0
 var accident := false
@@ -228,6 +229,21 @@ func reward_quiet() -> void:
 		return
 	quiet_streak = mini(quiet_streak + 1, Config.QUIET.max_streak)
 	world.award(Config.POINTS.quiet_dog * quiet_streak, "QUIET DOG", over_head())
+
+
+func update_dream() -> void:
+	if mode != "nap":
+		for at in dream_bones:
+			world.poof(at)
+		dream_bones.clear()
+		return
+	if dream_bones.size() >= Config.DREAM.bones or nap_ticks % Config.DREAM.every != 1:
+		return
+	var at: Vector2 = world.mid() + Config.PERSON_FEET
+	if dream_bones.any(func(b): return b.distance_to(at) < Config.DREAM.spacing):
+		return
+	dream_bones.append(at)
+	world.poof(at)
 
 
 func update_stink() -> void:

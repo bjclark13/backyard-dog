@@ -1370,6 +1370,11 @@ func drift(at: Vector2, v: Vector2, ticks: int, color: Color) -> void:
 	particles.append({ pos = at, v = v, t = ticks, color = color, fall = 0.0 })
 
 
+func poof(at: Vector2) -> void:
+	for i in 8:
+		drift(at, Vector2.from_angle(i / 8.0 * TAU) * 0.6, 18, Color.WHITE)
+
+
 func age(things: Array) -> void:
 	for i in range(things.size() - 1, -1, -1):
 		things[i].t -= 1
@@ -1395,6 +1400,7 @@ func update_effects() -> void:
 			banner = {}
 	for d in dogs:
 		d.bark_anim = maxi(0, d.bark_anim - 1)
+		d.update_dream()
 	peek = maxi(0, peek - 1)
 
 
