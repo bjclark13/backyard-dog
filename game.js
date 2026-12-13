@@ -1640,7 +1640,9 @@ function skunkBurglar(k, b) {
   b.stinky = true;
   scareOff(b, b.from);
   award(POINTS.skunkedBurglar, 'SKUNKED', b.x + 12, b.y - 10);
-  banner('THE SKUNK GOT THE BURGLAR!');
+  const redeemed = state.score < 0;
+  if (redeemed) state.score = 0;
+  banner(redeemed ? 'REDEEMED! SCORE BACK TO 0' : 'THE SKUNK GOT THE BURGLAR!', 180);
   SFX.great();
   sprayCloud(k);
   sprayCloud({ x: b.x + 12, y: b.y + 16 });

@@ -34,7 +34,7 @@ const SCORING := [
 	["Keep barking at nothing", "-10"], ["Hold it too long", "-2 every 2 sec"], ["Summer: thirsty", "-2 every 2 sec"], ["", ""],
 	["BIG STUFF", ""],
 	["Fill the bark meter", "score goes to 0"], ["Scare off Rachel", "score flips"], ["Sit by Rachel: a walk", "fresh start"],
-	["Below 0", "you slow down"], ["1,000", "2x speed, points"], ["10,000", "you win!"],
+	["Skunk him when deep below 0", "back to 0"], ["Below 0", "you slow down"], ["1,000", "2x speed, points"], ["10,000", "you win!"],
 ]
 const WHO := {
 	delivery = "Delivery driver", visitor = "Guest", kid = "Sophie", neighbor = "Neighbor", rachel = "Rachel", santa = "Santa",

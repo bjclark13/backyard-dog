@@ -11,6 +11,7 @@ func _init() -> void:
 	check_planting()
 	check_burglar()
 	check_skunk()
+	check_redemption()
 	check_deck()
 	check_catches()
 	check_dream()
@@ -119,6 +120,19 @@ func check_skunk() -> void:
 			expect(w.burglar.fleeing and w.burglar.stinky and w.dogs[0].stink == 0 and w.score == Config.POINTS.skunked_burglar + Config.POINTS.night_bark, "a far bark makes the skunk spray the burglar (%d)" % w.score)
 		else:
 			expect(w.dogs[0].stink > 0 and not w.burglar.stinky, "a close bark gets the dog skunked instead")
+
+
+func check_redemption() -> void:
+	for start in [-5000, -200]:
+		var w := new_world()
+		quiet(w)
+		w.spawn_burglar()
+		w.burglar.hidden = 1
+		run(w, 2)
+		w.spawn_skunk()
+		w.score = start
+		w.skunk_burglar()
+		expect(w.score == maxi(0, start + Config.POINTS.skunked_burglar), "skunking a burglar from %d ends at %d" % [start, w.score])
 
 
 func check_deck() -> void:

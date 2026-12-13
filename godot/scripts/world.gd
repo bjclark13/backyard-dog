@@ -885,7 +885,10 @@ func skunk_burglar() -> void:
 	b.stinky = true
 	scare_off(b)
 	award(Config.POINTS.skunked_burglar, "SKUNKED", b.over_head())
-	show_banner("THE SKUNK GOT THE BURGLAR!")
+	var redeemed := score < 0
+	if redeemed:
+		score = 0
+	show_banner("REDEEMED! SCORE BACK TO 0" if redeemed else "THE SKUNK GOT THE BURGLAR!", 180)
 	sound.emit("great")
 	rumble.emit(EVERYONE, 0.4, 0.4, 0.3)
 	spray_cloud(skunk.pos)
