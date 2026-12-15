@@ -106,13 +106,14 @@
   .best { margin: 4px 0 12px; }
   .best span { color: #ffe14d; }
   .treat { margin: 24px 0 8px; text-align: center; }
-  .treat a { display: inline-block; margin: 8px; }
+  .treat a, footer a { color: #8fd14f; }
+  footer { margin-top: 8px; color: #6b7d60; }
   #tally td:not(:first-child) { text-align: right; color: #ffe14d; }
   .season-toggle { display: block; margin: 0 0 12px; padding: 8px 12px; border: 3px solid #0c120a; background: #6b4423; color: #fff; font: inherit; cursor: pointer; }
   .open-buttons { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
 
   .fs body { height: 100vh; padding: 0; gap: 0; justify-content: center; overflow: hidden; background: #0c120a; }
-  .fs h1, .fs .help, .fs .open-buttons { display: none; }
+  .fs h1, .fs .help, .fs .open-buttons, .fs footer { display: none; }
   .fs canvas {
     box-sizing: border-box;
     width: min(100vw, calc((100vh - 8px) * 336 / 218 + 8px));
@@ -142,7 +143,7 @@
     -webkit-touch-callout: none;
   }
   html.touch { touch-action: none; }
-  .touch h1, .touch .help, .touch .open-buttons { display: none; }
+  .touch h1, .touch .help, .touch .open-buttons, .touch footer { display: none; }
   .touch .scoring { font-size: clamp(8px, 1.9vmin, 14px); }
   .touch canvas {
     grid-column: 2;
@@ -293,9 +294,8 @@
     <button class="open-scoring" data-open="scoring">HOW SCORING WORKS (?)</button>
     <button class="open-scoring" data-open="tally">WHO YOU'VE MET (T)</button>
     <button class="open-scoring" id="fullscreen">FULL SCREEN (F)</button>
-    <a class="open-scoring web-only" href="https://github.com/bjclark13/backyard-dog/releases/latest" target="_blank" rel="noopener">DOWNLOAD FOR MAC / PC</a>
-    <a class="open-scoring web-only" href="https://github.com/bjclark13/backyard-dog" target="_blank" rel="noopener">GITHUB</a>
   </div>
+  <footer class="web-only"><a href="https://github.com/bjclark13/backyard-dog/releases/latest" target="_blank" rel="noopener">Download for Mac / PC</a> · <a href="https://github.com/bjclark13/backyard-dog" target="_blank" rel="noopener">GitHub</a></footer>
   <dialog class="scoring" id="scoring">
     <div class="sheet">
     <header>
@@ -363,7 +363,7 @@
       <tr><td>1,000 points: Angel Doggie</td><td>2× speed and points</td></tr>
       <tr><td>10,000 points</td><td>you win! (and ???)</td></tr>
     </table>
-    <p class="treat web-only"><a class="open-scoring" href="https://github.com/bjclark13/backyard-dog" target="_blank" rel="noopener">BACKYARD DOG ON GITHUB</a></p>
+    <p class="treat web-only"><a href="https://github.com/bjclark13/backyard-dog" target="_blank" rel="noopener">Backyard Dog on GitHub</a></p>
     </div>
   </dialog>
   <dialog class="scoring" id="tally">
